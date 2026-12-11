@@ -22,6 +22,7 @@ return [
         'vulnerabilities' => [
             'active' => 'Active',
             'on_production' => 'On production',
+            'alert_settings' => 'Alert settings',
         ],
         'audit_runs' => [
             'latest_per_environment' => 'Latest per environment',
@@ -592,6 +593,7 @@ return [
             'plural' => 'Alert Settings',
             'severity_threshold_help' => 'Alerts include vulnerabilities at the selected severity or higher, based on CVSS score: Low 0.1+, Medium 4.0+, High 7.0+, Critical 9.0+.',
             'package_types_help' => 'Only vulnerabilities in the selected package types trigger alerts.',
+            'new_vulnerabilities_description' => 'Sends one message for every vulnerability Voight sees for the first time, right after the scan that found it, whichever project it is in. Muted projects are left out.',
             'fields' => [
                 'channel' => 'Channel',
                 'package_types' => 'Package types',
@@ -621,6 +623,14 @@ return [
             'headline' => 'Outstanding vulnerabilities in :project',
             'slack_headline' => '{1} :project · :total outstanding finding|[0,*] :project · :total outstanding findings',
             'intro' => '{1} :project currently has :total outstanding vulnerability finding at or above your severity threshold.|[0,*] :project currently has :total outstanding vulnerability findings at or above your severity threshold.',
+        ],
+        'new_vulnerability' => [
+            'subject' => 'Voight alert: new vulnerability :id (:severity)',
+            'headline' => 'New vulnerability :id · :severity (:score)',
+            'intro' => '{1} A scan found a vulnerability Voight had not seen before. It currently affects :total project.|[0,*] A scan found a vulnerability Voight had not seen before. It currently affects :total projects.',
+            'packages_heading' => 'Affected packages',
+            'projects_heading' => 'Affected projects',
+            'view_vulnerability' => 'View Vulnerability',
         ],
         'common' => [
             'severity' => 'Severity',

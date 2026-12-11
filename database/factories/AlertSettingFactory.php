@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Carbon;
 use Statikbe\FilamentVoight\Enums\AlertChannel;
 use Statikbe\FilamentVoight\Enums\AlertFrequency;
+use Statikbe\FilamentVoight\Enums\AlertScope;
 use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\Project;
 
@@ -30,6 +31,15 @@ class AlertSettingFactory extends Factory
     public function global(): static
     {
         return $this->state(['project_id' => null]);
+    }
+
+    public function forNewVulnerabilities(): static
+    {
+        return $this->state([
+            'scope' => AlertScope::Vulnerability,
+            'project_id' => null,
+            'frequency' => AlertFrequency::Immediate,
+        ]);
     }
 
     public function slack(?string $channel = '#voight-alerts'): static
