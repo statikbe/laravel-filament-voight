@@ -13,11 +13,13 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Statikbe\FilamentVoight\Enums\AlertChannel;
 use Statikbe\FilamentVoight\Enums\AlertFrequency;
+use Statikbe\FilamentVoight\Enums\AlertScope;
 use Statikbe\FilamentVoight\Enums\PackageType;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 
 /**
  * @property string $id
+ * @property AlertScope $scope
  * @property int|null $project_id
  * @property AlertChannel $channel
  * @property float $severity_threshold
@@ -39,12 +41,18 @@ class AlertSetting extends Model
 
     protected $guarded = [];
 
+    /** @var array<string, mixed> */
+    protected $attributes = [
+        'scope' => AlertScope::Project->value,
+    ];
+
     /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
+            'scope' => AlertScope::class,
             'channel' => AlertChannel::class,
             'severity_threshold' => 'decimal:1',
             'frequency' => AlertFrequency::class,

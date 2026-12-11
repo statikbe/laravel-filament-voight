@@ -9,13 +9,16 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Support\Facades\Event;
 use Laravel\Mcp\Facades\Mcp;
 use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
+use Statikbe\FilamentVoight\Events\VulnerabilityDiscovered;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\FilamentVoight as FilamentVoightManager;
+use Statikbe\FilamentVoight\Listeners\QueueVulnerabilityAlerts;
 use Statikbe\FilamentVoight\Mcp\VoightLocalServer;
 use Statikbe\FilamentVoight\Mcp\VoightServer;
 
@@ -69,6 +72,8 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
     {
         Relation::morphMap(FilamentVoight::config()->getMorphMap());
         Relation::morphMap(['voight-user' => FilamentVoight::config()->getUserModel()]);
+
+        Event::listen(VulnerabilityDiscovered::class, QueueVulnerabilityAlerts::class);
 
         FilamentAsset::register(
             $this->getAssets(),
@@ -231,6 +236,7 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
             'create_voight_tag_rule_matches_table',
             'add_is_manual_to_voight_taggables_table',
             'convert_voight_tag_rule_filters_to_single_tag_filter',
+            'add_scope_to_voight_alert_settings_table',
             'create_exports_table',
         ];
     }

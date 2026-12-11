@@ -11,10 +11,12 @@ use Illuminate\Notifications\Slack\SlackMessage;
 use Illuminate\Support\Str;
 use Statikbe\FilamentVoight\Enums\AlertChannel;
 use Statikbe\FilamentVoight\Enums\Severity;
-use Statikbe\FilamentVoight\Facades\FilamentVoight;
+use Statikbe\FilamentVoight\Notifications\Concerns\FormatsAlertMessages;
 
 abstract class AuditAlertNotification extends Notification
 {
+    use FormatsAlertMessages;
+
     public function __construct(
         public readonly AuditSummary $summary,
         public readonly AlertChannel $channel,
@@ -43,19 +45,7 @@ abstract class AuditAlertNotification extends Notification
                 'intro' => $this->intro(),
             ]);
 
-        $mailer = FilamentVoight::config()->getAlertMailer();
-
-        if ($mailer !== null) {
-            $message->mailer($mailer);
-        }
-
-        $from = FilamentVoight::config()->getAlertMailFrom();
-
-        if ($from !== null) {
-            $message->from($from['address'], $from['name']);
-        }
-
-        return $message;
+        return $this->configureAlertMail($message);
     }
 
     public function toSlack(object $notifiable): SlackMessage
@@ -158,14 +148,6 @@ abstract class AuditAlertNotification extends Notification
                 return "*{$finding['severity']->label()}* · " . $this->escapeSlack($versions . ' — ' . Str::limit($finding['summary'], 120));
             })
             ->implode("\n");
-    }
-
-    /**
-     * Slack mrkdwn treats these three characters as control characters.
-     */
-    private function escapeSlack(string $text): string
-    {
-        return strtr($text, ['&' => '&amp;', '<' => '&lt;', '>' => '&gt;']);
     }
 
     private function subject(): string

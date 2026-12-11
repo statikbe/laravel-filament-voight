@@ -10,6 +10,7 @@ use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Statikbe\FilamentVoight\Enums\AlertFrequency;
+use Statikbe\FilamentVoight\Enums\AlertScope;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditRun;
@@ -54,6 +55,7 @@ class SendAuditAlertsJob implements ShouldQueue
         }
 
         $settings = AlertSetting::query()
+            ->where('scope', AlertScope::Project)
             ->where('is_enabled', true)
             ->where('frequency', AlertFrequency::Immediate)
             ->where(fn (Builder $query): Builder => $query

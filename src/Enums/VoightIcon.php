@@ -128,6 +128,9 @@ enum VoightIcon: string
     #[IconDefinition(Heroicon::OutlinedGlobeAlt, 'Preset tab on the vulnerabilities list showing those that currently affect a production environment.')]
     case ListTabVulnerabilitiesOnProduction = 'list-tab.vulnerabilities.on-production';
 
+    #[IconDefinition(Heroicon::OutlinedBellAlert, 'Tab on the vulnerabilities list with the alert settings for newly discovered vulnerabilities.')]
+    case ListTabVulnerabilitiesAlertSettings = 'list-tab.vulnerabilities.alert-settings';
+
     #[IconDefinition(Heroicon::OutlinedShieldExclamation, 'Preset tab on the packages list showing packages with open findings.')]
     case ListTabPackagesVulnerableInUse = 'list-tab.packages.vulnerable-in-use';
 

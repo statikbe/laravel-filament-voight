@@ -184,6 +184,38 @@ where the project is right now" report, so a vulnerability that stays unfixed
 should keep appearing in it. Repetition is bounded by the digest interval rather
 than by a notification log. Alert fatigue is the immediate path's problem.
 
+### New vulnerabilities — `VulnerabilityDiscovered`
+
+Project alerts only reach projects somebody set up. New-vulnerability alerts
+cover the rest: one message for every vulnerability Voight sees **for the first
+time**, whichever project it is in.
+
+They are `AlertSetting` rows with `scope = vulnerability` (`AlertScope`; project
+settings, including global ones, have `scope = project`), no project, and
+frequency always `Immediate`. They are managed on the *Alert settings* tab of the
+vulnerabilities list (`NewVulnerabilityAlertSettingsWidget`), which shares its
+form and columns with the project relation manager through `AlertSettingSchema`.
+`SendAuditAlertsJob` and the digest command only load `scope = project`.
+
+1. `RecordEnvironmentAuditRunsService::upsertVulnerability()` fires
+   `VulnerabilityDiscovered` when the row `wasRecentlyCreated`. Both the nightly
+   sweep and deploy scans pass through it.
+2. `QueueVulnerabilityAlerts` loads the enabled vulnerability settings whose
+   threshold the score meets and dispatches one `SendVulnerabilityAlertJob` per
+   setting, `afterCommit()`: the event fires inside the transaction that is still
+   writing the findings. One job per setting lets a failing channel retry without
+   re-sending the others.
+3. The job builds a `VulnerabilityAlert` from the vulnerability's findings in the
+   latest completed run of each environment, leaving out muted projects and
+   package types the setting did not select. Nothing left means nothing is sent.
+   Otherwise it sends a `NewVulnerabilityNotification` (advisory, affected
+   packages, affected projects with their environments, link to the vulnerability
+   page) through `AlertDispatcher` and stamps `last_sent_at`.
+
+"New" means new to Voight. A known vulnerability that later turns up in another
+project does not alert again here; that is what project alerts are for. No
+notification log is needed: the row is created once, so the event fires once.
+
 ### Muting
 
 `Project.is_muted` suppresses *all* alerts for that project — enforced in both the
@@ -257,6 +289,14 @@ package commands.
 | `src/Notifications/AlertDispatcher.php` | Channel resolution + send |
 | `src/Notifications/NewFindingFilter.php` | Immediate-alert deduplication |
 | `src/Jobs/SendAuditAlertsJob.php` | Immediate trigger (from scan) |
+| `src/Events/VulnerabilityDiscovered.php` | Fired when a scan writes a new vulnerability |
+| `src/Listeners/QueueVulnerabilityAlerts.php` | Queues one alert job per matching setting |
+| `src/Jobs/SendVulnerabilityAlertJob.php` | Sends one new-vulnerability alert |
+| `src/Notifications/VulnerabilityAlert.php` | Message DTO for new-vulnerability alerts |
+| `src/Notifications/NewVulnerabilityNotification.php` | New-vulnerability notification (mail + slack) |
+| `resources/views/mail/new-vulnerability.blade.php` | New-vulnerability mail view |
+| `src/Resources/VulnerabilityResource/Widgets/NewVulnerabilityAlertSettingsWidget.php` | Admin UI for new-vulnerability alert settings |
+| `src/Resources/Components/AlertSettingSchema.php` | Shared alert setting form and columns |
 | `src/Commands/SendAlertDigestsCommand.php` | `voight:send-alert-digests` |
 | `src/Models/AlertSetting.php` | `isDigestDue()`, `resolveEmailRecipients()` |
 | `src/Models/AlertRecipient.php` | Polymorphic recipient |
