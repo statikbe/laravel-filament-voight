@@ -15,7 +15,7 @@ use Spatie\LaravelPackageTools\Commands\InstallCommand;
 use Spatie\LaravelPackageTools\Package;
 use Spatie\LaravelPackageTools\PackageServiceProvider;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
-use Statikbe\FilamentVoight\Events\VulnerabilityDiscovered;
+use Statikbe\FilamentVoight\Events\NightlyScanCompleted;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\FilamentVoight as FilamentVoightManager;
 use Statikbe\FilamentVoight\Listeners\QueueVulnerabilityAlerts;
@@ -73,7 +73,7 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
         Relation::morphMap(FilamentVoight::config()->getMorphMap());
         Relation::morphMap(['voight-user' => FilamentVoight::config()->getUserModel()]);
 
-        Event::listen(VulnerabilityDiscovered::class, QueueVulnerabilityAlerts::class);
+        Event::listen(NightlyScanCompleted::class, QueueVulnerabilityAlerts::class);
 
         FilamentAsset::register(
             $this->getAssets(),
@@ -237,6 +237,7 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
             'add_is_manual_to_voight_taggables_table',
             'convert_voight_tag_rule_filters_to_single_tag_filter',
             'add_scope_to_voight_alert_settings_table',
+            'add_alerted_at_to_voight_vulnerabilities_table',
             'create_exports_table',
         ];
     }

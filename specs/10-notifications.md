@@ -184,7 +184,7 @@ where the project is right now" report, so a vulnerability that stays unfixed
 should keep appearing in it. Repetition is bounded by the digest interval rather
 than by a notification log. Alert fatigue is the immediate path's problem.
 
-### New vulnerabilities — `VulnerabilityDiscovered`
+### New vulnerabilities — `NightlyScanCompleted`
 
 Project alerts only reach projects somebody set up. New-vulnerability alerts
 cover the rest: one message for every vulnerability Voight sees **for the first
@@ -197,15 +197,24 @@ vulnerabilities list (`NewVulnerabilityAlertSettingsWidget`), which shares its
 form and columns with the project relation manager through `AlertSettingSchema`.
 `SendAuditAlertsJob` and the digest command only load `scope = project`.
 
-1. `RecordEnvironmentAuditRunsService::upsertVulnerability()` fires
-   `VulnerabilityDiscovered` when the row `wasRecentlyCreated`. Both the nightly
-   sweep and deploy scans pass through it.
-2. `QueueVulnerabilityAlerts` loads the enabled vulnerability settings whose
-   threshold the score meets and dispatches one `SendVulnerabilityAlertJob` per
-   setting, `afterCommit()`: the event fires inside the transaction that is still
-   writing the findings. One job per setting lets a failing channel retry without
-   re-sending the others.
-3. The job builds a `VulnerabilityAlert` from the vulnerability's findings in the
+The alerts go out after the nightly scan, not when the vulnerability is first
+written. The message lists the affected projects, and only right after the
+nightly scan is that list complete: a deploy scan knows one environment.
+
+1. A scan writes a new vulnerability with `alerted_at = null`: it is waiting.
+   `RecordEnvironmentAuditRunsService::upsertVulnerability()` also fires
+   `VulnerabilityDiscovered` then. The package does not listen to it; it is a
+   hook for the host.
+2. `RecordNightlySweepJob` fires `NightlyScanCompleted` (with the sweep) once
+   its transaction has committed. It does not fire for a failed sweep or for a
+   duplicate run of the job.
+3. `QueueVulnerabilityAlerts` takes every waiting vulnerability, stamps
+   `alerted_at` and dispatches one `SendVulnerabilityAlertJob` per enabled
+   vulnerability setting whose threshold the score meets. One job per setting
+   lets a failing channel retry without re-sending the others. Vulnerabilities
+   no setting wants are stamped too, so a setting added later does not alert on
+   old ones.
+4. The job builds a `VulnerabilityAlert` from the vulnerability's findings in the
    latest completed run of each environment, leaving out muted projects and
    package types the setting did not select. Nothing left means nothing is sent.
    Otherwise it sends a `NewVulnerabilityNotification` (advisory, affected
@@ -213,8 +222,17 @@ form and columns with the project relation manager through `AlertSettingSchema`.
    page) through `AlertDispatcher` and stamps `last_sent_at`.
 
 "New" means new to Voight. A known vulnerability that later turns up in another
-project does not alert again here; that is what project alerts are for. No
-notification log is needed: the row is created once, so the event fires once.
+project does not alert again here; that is what project alerts are for.
+
+A vulnerability first found by a deploy scan waits for the next nightly scan, so
+up to a day. After a failed nightly scan the waiting ones go out with the next
+one that succeeds.
+
+Environments with commit-pinned packages are not part of the sweep: the nightly
+job scans them one by one through `/locks`, and those scans can finish after the
+sweep. Such an environment may be missing from the list, and a vulnerability
+only it has is alerted a night later. When every nightly environment is
+commit-pinned there is no sweep, so no `NightlyScanCompleted` and no alerts.
 
 ### Muting
 
@@ -289,8 +307,9 @@ package commands.
 | `src/Notifications/AlertDispatcher.php` | Channel resolution + send |
 | `src/Notifications/NewFindingFilter.php` | Immediate-alert deduplication |
 | `src/Jobs/SendAuditAlertsJob.php` | Immediate trigger (from scan) |
-| `src/Events/VulnerabilityDiscovered.php` | Fired when a scan writes a new vulnerability |
-| `src/Listeners/QueueVulnerabilityAlerts.php` | Queues one alert job per matching setting |
+| `src/Events/NightlyScanCompleted.php` | Fired when the nightly scan has recorded its results |
+| `src/Events/VulnerabilityDiscovered.php` | Fired when a scan writes a new vulnerability; a hook for the host |
+| `src/Listeners/QueueVulnerabilityAlerts.php` | After the nightly scan, queues one alert job per waiting vulnerability and matching setting |
 | `src/Jobs/SendVulnerabilityAlertJob.php` | Sends one new-vulnerability alert |
 | `src/Notifications/VulnerabilityAlert.php` | Message DTO for new-vulnerability alerts |
 | `src/Notifications/NewVulnerabilityNotification.php` | New-vulnerability notification (mail + slack) |

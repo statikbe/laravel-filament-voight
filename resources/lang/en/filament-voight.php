@@ -593,7 +593,7 @@ return [
             'plural' => 'Alert Settings',
             'severity_threshold_help' => 'Alerts include vulnerabilities at the selected severity or higher, based on CVSS score: Low 0.1+, Medium 4.0+, High 7.0+, Critical 9.0+.',
             'package_types_help' => 'Only vulnerabilities in the selected package types trigger alerts.',
-            'new_vulnerabilities_description' => 'Sends one message for every vulnerability Voight sees for the first time, right after the scan that found it, whichever project it is in. Muted projects are left out.',
+            'new_vulnerabilities_description' => 'Sends one message for every vulnerability Voight sees for the first time, whichever project it is in. Messages go out after the nightly scan, so they list every affected project. Muted projects are left out.',
             'fields' => [
                 'channel' => 'Channel',
                 'package_types' => 'Package types',
@@ -627,7 +627,7 @@ return [
         'new_vulnerability' => [
             'subject' => 'Voight alert: new vulnerability :id (:severity)',
             'headline' => 'New vulnerability :id · :severity (:score)',
-            'intro' => '{1} A scan found a vulnerability Voight had not seen before. It currently affects :total project.|[0,*] A scan found a vulnerability Voight had not seen before. It currently affects :total projects.',
+            'intro' => '{1} Voight found a vulnerability it had not seen before. It currently affects :total project.|[0,*] Voight found a vulnerability it had not seen before. It currently affects :total projects.',
             'packages_heading' => 'Affected packages',
             'projects_heading' => 'Affected projects',
             'view_vulnerability' => 'View Vulnerability',

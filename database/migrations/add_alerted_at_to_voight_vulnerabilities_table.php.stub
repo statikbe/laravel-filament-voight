@@ -1,0 +1,36 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        if (Schema::hasColumn('voight_vulnerabilities', 'alerted_at')) {
+            return;
+        }
+
+        Schema::table('voight_vulnerabilities', function (Blueprint $table) {
+            $table->timestamp('alerted_at')->nullable()->index();
+        });
+
+        // Vulnerabilities known before this release are not new: without this the
+        // first nightly scan would alert on all of them.
+        DB::table('voight_vulnerabilities')->update(['alerted_at' => now()]);
+    }
+
+    public function down(): void
+    {
+        if (! Schema::hasColumn('voight_vulnerabilities', 'alerted_at')) {
+            return;
+        }
+
+        Schema::table('voight_vulnerabilities', function (Blueprint $table) {
+            $table->dropIndex(['alerted_at']);
+            $table->dropColumn('alerted_at');
+        });
+    }
+};

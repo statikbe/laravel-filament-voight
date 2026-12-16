@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\DB;
 use RuntimeException;
 use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
 use Statikbe\FilamentVoight\Enums\NightlySweepStatus;
+use Statikbe\FilamentVoight\Events\NightlyScanCompleted;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\NightlySweep;
@@ -66,12 +67,12 @@ class RecordNightlySweepJob implements ShouldQueue
         /** @var class-string<NightlySweep> $sweepModel */
         $sweepModel = FilamentVoight::config()->getNightlySweepModel();
 
-        DB::transaction(function () use ($recorder, $environmentModel, $sweepModel, $findingsMap, $vulnerabilities, $maxSeverityById): void {
+        $recorded = DB::transaction(function () use ($recorder, $environmentModel, $sweepModel, $findingsMap, $vulnerabilities, $maxSeverityById): bool {
             // A duplicate run (retry_after expiring while this one still runs) must not record twice.
             $sweep = $sweepModel::query()->whereKey($this->sweep->id)->lockForUpdate()->first();
 
             if ($sweep?->status !== NightlySweepStatus::Recording) {
-                return;
+                return false;
             }
 
             $models = $recorder->upsertVulnerabilities($vulnerabilities, $maxSeverityById);
@@ -81,7 +82,13 @@ class RecordNightlySweepJob implements ShouldQueue
             }
 
             $sweep->update(['status' => NightlySweepStatus::Completed, 'completed_at' => now()]);
+
+            return true;
         });
+
+        if ($recorded) {
+            NightlyScanCompleted::dispatch($this->sweep->refresh());
+        }
     }
 
     public function failed(Throwable $e): void
