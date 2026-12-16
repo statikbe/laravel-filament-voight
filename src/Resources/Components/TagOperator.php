@@ -46,7 +46,7 @@ class TagOperator extends Operator
     public function getSummary(): string
     {
         [$scope, $key] = $this->parseType(Arr::get($this->getSettings(), 'type'));
-        $typeName = $this->tagTypes($scope)->get($key)?->name ?? '';
+        $typeName = $this->tagTypes($scope)->get($key)->name ?? '';
 
         if ($typeName !== '' && count($this->scopes) > 1) {
             $typeName = $this->scopeLabel($scope) . ' › ' . $typeName;
@@ -126,7 +126,7 @@ class TagOperator extends Operator
     {
         [$scope, $key] = $this->parseType($type);
 
-        return TagOptions::names($this->tagTypes($scope)->get($key)?->tags ?? []);
+        return TagOptions::names($this->tagTypes($scope)->get($key)->tags ?? []);
     }
 
     /**

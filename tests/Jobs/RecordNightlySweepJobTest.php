@@ -1,9 +1,11 @@
 <?php
 
+use Illuminate\Support\Facades\Event;
 use Statikbe\FilamentVoight\Enums\AuditRunStatus;
 use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
 use Statikbe\FilamentVoight\Enums\NightlySweepStatus;
 use Statikbe\FilamentVoight\Enums\OsvScanStatus;
+use Statikbe\FilamentVoight\Events\NightlyScanCompleted;
 use Statikbe\FilamentVoight\Jobs\RecordNightlySweepJob;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
@@ -95,4 +97,33 @@ it('records a sweep once when the job runs twice', function () {
 
     expect(AuditRun::count())->toBe(2)
         ->and($sweep->refresh()->status)->toBe(NightlySweepStatus::Completed);
+});
+
+it('announces a completed nightly scan once, after its results are recorded', function () {
+    Event::fake([NightlyScanCompleted::class]);
+
+    $environment = Environment::factory()->create();
+    $sweep = NightlySweep::factory()->create(['status' => NightlySweepStatus::Recording, 'environment_ids' => [$environment->id]]);
+    OsvScan::factory()->packages()->create(['nightly_sweep_id' => $sweep->id, 'status' => OsvScanStatus::Completed]);
+    fakeScanner();
+
+    app()->call([new RecordNightlySweepJob($sweep), 'handle']);
+    app()->call([new RecordNightlySweepJob($sweep), 'handle']);
+
+    Event::assertDispatchedTimes(NightlyScanCompleted::class, 1);
+    Event::assertDispatched(
+        fn (NightlyScanCompleted $event): bool => $event->sweep->is($sweep)
+            && $event->sweep->status === NightlySweepStatus::Completed
+            && AuditRun::where('status', AuditRunStatus::Completed)->count() === 1,
+    );
+});
+
+it('does not announce a nightly scan that failed', function () {
+    Event::fake([NightlyScanCompleted::class]);
+
+    $sweep = NightlySweep::factory()->create(['status' => NightlySweepStatus::Recording, 'environment_ids' => [Environment::factory()->create()->id]]);
+
+    (new RecordNightlySweepJob($sweep))->failed(new RuntimeException('scanner gone'));
+
+    Event::assertNotDispatched(NightlyScanCompleted::class);
 });

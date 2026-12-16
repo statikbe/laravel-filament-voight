@@ -299,3 +299,13 @@ it('only alerts on the package types the setting selected', function (?array $pa
     'npm only' => [[PackageType::Npm->value], 1],
     'composer only' => [[PackageType::Composer->value], 1],
 ]);
+
+it('leaves new-vulnerability alert settings to their own job', function () {
+    $run = createAuditRunWithFinding();
+    $setting = AlertSetting::factory()->forNewVulnerabilities()->create(['severity_threshold' => 0.1]);
+    attachAlertEmailRecipient($setting);
+
+    SendAuditAlertsJob::dispatchSync($run);
+
+    Notification::assertNothingSent();
+});

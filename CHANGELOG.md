@@ -4,6 +4,9 @@ All notable changes to `laravel-filament-voight` will be documented in this file
 
 ## Unreleased
 
+### Added 2026-12-11
+- New-vulnerability alerts: an *Alert settings* tab on the vulnerabilities list holds alert settings (email or Slack, minimum severity, package types) that send one message for every vulnerability Voight sees for the first time, with the projects it affects, whether or not those projects have alert settings of their own. The alerts go out after the nightly scan, so the project list is complete; a vulnerability first found by a deploy scan waits for it. Muted projects are left out. Two new events: `NightlyScanCompleted`, fired when the nightly scan has recorded its results (the alerts hang on it), and `VulnerabilityDiscovered`, fired when a scan writes a new vulnerability (a hook for the host). Publish and run the new `add_scope_to_voight_alert_settings_table` and `add_alerted_at_to_voight_vulnerabilities_table` migrations; the latter marks the vulnerabilities already known as alerted.
+
 ### Added 2026-11-27
 - Auto-tag rules: save a filtered list table as a rule on a tag, and the tag follows the query (added when records match, removed when they stop, hand-set tags untouched). Rules re-run after changes, syncs and scans (queued `RunTagRulesJob`) and nightly (`voight:run-tag-rules`); failing rules are flagged and stop running until retried. Manage them on the new tag page. `list_tags` reports `rule_count` and `auto_usage_count`. Publish and run the new `create_voight_tag_rules_table`, `create_voight_tag_rule_matches_table` and `add_is_manual_to_voight_taggables_table` migrations.
 

@@ -2,8 +2,9 @@
 
 namespace Statikbe\FilamentVoight\Notifications;
 
+use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Notification as NotificationFacade;
 use Statikbe\FilamentVoight\Enums\AlertChannel;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\AlertSetting;
@@ -14,7 +15,7 @@ class AlertDispatcher
      * Send the notification over the setting's channel. Returns true when at
      * least one message was actually handed to a transport.
      */
-    public function send(AlertSetting $setting, AuditAlertNotification $notification): bool
+    public function send(AlertSetting $setting, Notification $notification): bool
     {
         return match ($setting->channel) {
             AlertChannel::Email => $this->sendMail($setting, $notification),
@@ -22,7 +23,7 @@ class AlertDispatcher
         };
     }
 
-    private function sendMail(AlertSetting $setting, AuditAlertNotification $notification): bool
+    private function sendMail(AlertSetting $setting, Notification $notification): bool
     {
         $recipients = $setting->resolveEmailRecipients();
 
@@ -34,12 +35,12 @@ class AlertDispatcher
             return false;
         }
 
-        Notification::sendNow($recipients, $notification);
+        NotificationFacade::sendNow($recipients, $notification);
 
         return true;
     }
 
-    private function sendSlack(AlertSetting $setting, AuditAlertNotification $notification): bool
+    private function sendSlack(AlertSetting $setting, Notification $notification): bool
     {
         $channel = $setting->slack_channel
             ?? FilamentVoight::config()->getSlackDefaultChannel()
@@ -53,7 +54,7 @@ class AlertDispatcher
             return false;
         }
 
-        Notification::sendNow(Notification::route('slack', $channel), $notification);
+        NotificationFacade::sendNow(NotificationFacade::route('slack', $channel), $notification);
 
         return true;
     }

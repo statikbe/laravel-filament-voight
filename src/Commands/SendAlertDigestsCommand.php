@@ -4,6 +4,7 @@ namespace Statikbe\FilamentVoight\Commands;
 
 use Illuminate\Console\Command;
 use Statikbe\FilamentVoight\Enums\AlertFrequency;
+use Statikbe\FilamentVoight\Enums\AlertScope;
 use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Notifications\AlertDispatcher;
@@ -23,6 +24,7 @@ class SendAlertDigestsCommand extends Command
         $this->displayBanner();
 
         $dueSettings = AlertSetting::query()
+            ->where('scope', AlertScope::Project)
             ->where('is_enabled', true)
             ->whereIn('frequency', [AlertFrequency::Daily, AlertFrequency::Weekly])
             ->get()

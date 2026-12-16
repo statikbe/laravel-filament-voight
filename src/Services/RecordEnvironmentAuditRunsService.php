@@ -7,6 +7,7 @@ use Statikbe\FilamentVoight\Enums\AuditRunStatus;
 use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
 use Statikbe\FilamentVoight\Enums\Severity;
 use Statikbe\FilamentVoight\Enums\VulnerabilitySource;
+use Statikbe\FilamentVoight\Events\VulnerabilityDiscovered;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Jobs\RunTagRulesJob;
 use Statikbe\FilamentVoight\Models\AuditFinding;
@@ -141,7 +142,7 @@ class RecordEnvironmentAuditRunsService
         /** @var class-string<Vulnerability> $model */
         $model = FilamentVoight::config()->getVulnerabilityModel();
 
-        return $model::updateOrCreate(
+        $vulnerability = $model::updateOrCreate(
             ['source' => VulnerabilitySource::Osv, 'source_id' => $sourceId],
             [
                 'aliases' => $record['aliases'] ?? [],
@@ -152,6 +153,12 @@ class RecordEnvironmentAuditRunsService
                 'modified_at' => isset($record['modified']) ? new DateTime((string) $record['modified']) : null,
             ],
         );
+
+        if ($vulnerability->wasRecentlyCreated) {
+            VulnerabilityDiscovered::dispatch($vulnerability);
+        }
+
+        return $vulnerability;
     }
 
     /**
