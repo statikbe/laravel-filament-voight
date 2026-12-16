@@ -40,12 +40,20 @@ it('is listed in the Settings navigation group only when accessible', function (
 
     expect($item->getGroup())->toBe(voightTrans('navigation.settings'))
         ->and($item->getUrl())->toBe(McpAccess::getUrl())
-        ->and($item->getLabel())->toBe(voightTrans('pages.mcp_access.title'))
-        ->and($item->isVisible())->toBeTrue();
+        ->and($item->getLabel())->toBe(voightTrans('pages.mcp_access.title'));
+
+    $panel = filament()->getCurrentOrDefaultPanel();
+    $registered = count($panel->getNavigationItems());
 
     config(['filament-voight.mcp.enabled' => false]);
+    McpAccess::registerNavigationItems();
 
-    expect(McpAccess::getNavigationItems()[0]->isVisible())->toBeFalse();
+    expect($panel->getNavigationItems())->toHaveCount($registered);
+
+    config(['filament-voight.mcp.enabled' => true]);
+    McpAccess::registerNavigationItems();
+
+    expect($panel->getNavigationItems())->toHaveCount($registered + 1);
 });
 
 it('reports OAuth as available once the OAuth routes are registered', function () {

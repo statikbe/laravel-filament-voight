@@ -47,7 +47,10 @@ class Team extends Model
      */
     public function users(): BelongsToMany
     {
-        return $this->belongsToMany(User::class, 'voight_team_user');
+        /** @var class-string<User> $userModel */
+        $userModel = FilamentVoight::config()->getUserModel();
+
+        return $this->belongsToMany($userModel, 'voight_team_user');
     }
 
     /**
