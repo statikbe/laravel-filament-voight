@@ -22,6 +22,7 @@ use Livewire\LivewireServiceProvider;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase as Orchestra;
 use Statikbe\FilamentVoight\FilamentVoightServiceProvider;
+use Statikbe\FilamentVoight\Tests\Support\ConfigurableProjectPolicy;
 use Statikbe\FilamentVoight\Tests\Support\TestPanelProvider;
 use Statikbe\FilamentVoight\Tests\Support\User;
 
@@ -33,6 +34,9 @@ class TestCase extends Orchestra
     protected function setUp(): void
     {
         parent::setUp();
+
+        ConfigurableProjectPolicy::$abilities = [];
+        ConfigurableProjectPolicy::$deniedProjects = [];
 
         Factory::guessFactoryNamesUsing(
             fn (string $modelName) => 'Statikbe\\FilamentVoight\\Database\\Factories\\' . class_basename($modelName) . 'Factory'
