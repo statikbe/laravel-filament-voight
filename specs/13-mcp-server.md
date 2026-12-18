@@ -331,7 +331,7 @@ paging stay in SQL.
 
 **`list_customers`**
 - In: `search?` (part of the name or slug), `limit`, `offset`.
-- Out: per customer `name`, `slug`, `tags`, `project_count`; plus the paging
+- Out: per customer `id`, `name`, `slug`, `tags`, `project_count`; plus the paging
   fields. Ordered by name.
 - Customers are shared across teams, so this lists **all** customers, not only
   those of visible projects: otherwise another team's customer or one just
@@ -345,12 +345,13 @@ when `write_tools` is off.
 
 **`create_project`**
 - In: `project_code`, `name`, `repo_url?`, `team` (name; required unless the
-  caller sees everything), `customer?` (slug or name, case-insensitive name).
+  caller sees everything), `customer_id?` (from
+  `list_customers` or `create_customer`).
 - Remote users may only pick a team they belong to, so they can see what they
   create. Unknown team → error listing the valid options the caller may use.
-- Unknown customer → error pointing to `list_customers` and `create_customer`; it
-  is never created implicitly, so a typo cannot become a customer. A name shared
-  by several customers → error listing their slugs.
+- Customers are referenced by id only: names are not unique, and a slug changes
+  when its customer is renamed. Unknown id → error pointing to `list_customers`
+  and `create_customer`; a customer is never created implicitly.
 - Fails when `project_code` exists; never returns or modifies the existing
   project.
 - Out: the project (`code`, `name`, `team`, `customer`) and a hint to call
@@ -359,9 +360,9 @@ when `write_tools` is off.
 **`create_customer`**
 - In: `name`. The slug is generated.
 - Fails when a customer with that name exists (ignoring case and surrounding
-  spaces), naming the existing customer and its slug.
-- Out: the customer (`name`, `slug`, `tags`, `project_count`) and a hint to pass
-  its slug to `create_project`.
+  spaces), naming the existing customer and its id.
+- Out: the customer (`id`, `name`, `slug`, `tags`, `project_count`) and a hint to
+  pass its id to `create_project` as `customer_id`.
 - Alternatives rejected: a create-if-missing option on `create_project` (typos
   become customers), and a search without creation (a dead end for new customers).
   Editing and deleting customers stay in Filament.
