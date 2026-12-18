@@ -126,5 +126,5 @@ it('serves the prompts', function () {
     VoightLocalServer::prompt(SecurityDigestPrompt::class, ['team' => 'Web'])
         ->assertHasNoErrors()->assertSee(['get_statistics', 'scanned_before', 'team: "Web"']);
     VoightLocalServer::prompt(OnboardProjectPrompt::class)
-        ->assertHasNoErrors()->assertSee(['create_project', 'create_project_token', 'VOIGHT_API_BASE_URL', 'secret']);
+        ->assertHasNoErrors()->assertSee(['list_customers', 'create_customer', 'create_project', 'create_project_token', 'VOIGHT_API_BASE_URL', 'secret']);
 });

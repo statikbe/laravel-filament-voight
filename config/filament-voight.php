@@ -85,7 +85,8 @@ return [
     | remote one at `path`. Remote users sign in with OAuth from the "Set up
     | MCP" page (Settings navigation group): the host installs Passport, defines the `api`
     | guard and calls Mcp::oauthRoutes().
-    | `write_tools` exposes the tools that create projects and project tokens.
+    | `write_tools` exposes the tools that create customers, projects and
+    | project tokens, and assign tags.
     |
     */
     'mcp' => [

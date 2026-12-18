@@ -164,13 +164,16 @@ per-record policy cannot do). Policies decide **what the user may do**, keeping
 MCP consistent with the host's Filament permissions (e.g. Filament Shield).
 
 Every tool on the remote server checks the host's policy for the configured
-project model (`FilamentVoightConfig::getProjectModel()`):
+project model (`FilamentVoightConfig::getProjectModel()`), or customer model for
+the customer tools:
 
 | Tool | Ability |
 |---|---|
 | `list_projects`, `get_statistics`, `find_package_usage`, `get_vulnerability` | `viewAny` on the project model |
 | `get_project_vulnerabilities`, `get_upgrade_plan` | `view` on the project |
 | `create_project` | `create` on the project model |
+| `list_customers` | `viewAny` on the customer model |
+| `create_customer` | `create` on the customer model |
 | `create_project_token` | `update` on the project (matches the Filament token actions on the project page) |
 
 Rules:
@@ -179,7 +182,7 @@ Rules:
   restrict further; it never makes a project visible.
 - **No policy registered → the check is skipped**, as Filament does. Laravel's
   `Gate` denies when no policy exists, so the check first calls
-  `Gate::getPolicyFor($projectModel)`. Without this, installing the package in an
+  `Gate::getPolicyFor($target)`. Without this, installing the package in an
   app without policies would lock everyone out.
 - A denied `view` / `update` on a single project returns the same "not found"
   error as an invisible project. A denied `viewAny` / `create` returns "not
@@ -326,6 +329,15 @@ paging stay in SQL.
   the most projects".
 - Only visible projects count towards any group.
 
+**`list_customers`**
+- In: `search?` (part of the name or slug), `limit`, `offset`.
+- Out: per customer `id`, `name`, `slug`, `tags`, `project_count`; plus the paging
+  fields. Ordered by name.
+- Customers are shared across teams, so this lists **all** customers, not only
+  those of visible projects: otherwise another team's customer or one just
+  created would be missing, inviting duplicates. `project_count` counts visible
+  projects only. Hosts restrict the tool with the customer policy.
+
 ### Write tools
 
 Not read-only, not destructive, not idempotent. Hidden via `shouldRegister()`
@@ -333,14 +345,27 @@ when `write_tools` is off.
 
 **`create_project`**
 - In: `project_code`, `name`, `repo_url?`, `team` (name; required unless the
-  caller sees everything), `customer?` (name).
+  caller sees everything), `customer_id?` (from
+  `list_customers` or `create_customer`).
 - Remote users may only pick a team they belong to, so they can see what they
-  create. Unknown team or customer → error listing the valid options the caller
-  may use.
+  create. Unknown team → error listing the valid options the caller may use.
+- Customers are referenced by id only: names are not unique, and a slug changes
+  when its customer is renamed. Unknown id → error pointing to `list_customers`
+  and `create_customer`; a customer is never created implicitly.
 - Fails when `project_code` exists; never returns or modifies the existing
   project.
 - Out: the project (`code`, `name`, `team`, `customer`) and a hint to call
   `create_project_token`.
+
+**`create_customer`**
+- In: `name`. The slug is generated.
+- Fails when a customer with that name exists (ignoring case and surrounding
+  spaces), naming the existing customer and its id.
+- Out: the customer (`id`, `name`, `slug`, `tags`, `project_count`) and a hint to
+  pass its id to `create_project` as `customer_id`.
+- Alternatives rejected: a create-if-missing option on `create_project` (typos
+  become customers), and a search without creation (a dead end for new customers).
+  Editing and deleting customers stay in Filament.
 
 **`create_project_token`**
 - In: `project_code` (visible project), `name` (default
@@ -363,7 +388,7 @@ when `write_tools` is off.
 |---|---|---|
 | `triage_project` | `project_code` | `get_project_vulnerabilities` → `get_upgrade_plan`; ask for a prioritized fix list (severity, reach, effort of the bump). |
 | `security_digest` | `team?` | `get_statistics` (by project and by vulnerability) + `list_projects(scanned_before: 7 days ago)`; a weekly summary including stale scans. |
-| `onboard_project` (hidden when `write_tools` is off) | — | Inspect the current repository (lockfiles, CI config), `create_project`, `create_project_token`, then add the uploader and its variables to CI, storing the token as a secret. |
+| `onboard_project` (hidden when `write_tools` is off) | — | Inspect the current repository (lockfiles, CI config), find the customer with `list_customers` (ask before `create_customer`), `create_project`, `create_project_token`, then add the uploader and its variables to CI, storing the token as a secret. |
 
 Prompt texts are written in English only (they are instructions to the model,
 not UI).

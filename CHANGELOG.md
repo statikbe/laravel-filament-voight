@@ -4,6 +4,12 @@ All notable changes to `laravel-filament-voight` will be documented in this file
 
 ## Unreleased
 
+### Added 2026-12-18
+- MCP: search customers (`list_customers`) and create them (`create_customer`, refuses a name that exists). Customers are shared across teams, so every MCP user finds all of them; register a policy for the customer model (`viewAny`, `create`) to restrict this.
+
+### Changed 2026-12-18
+- MCP `create_project` takes a `customer_id` (from `list_customers`) instead of a `customer` name; passing `customer` is an error.
+
 ### Added 2026-12-11
 - New-vulnerability alerts: an *Alert settings* tab on the vulnerabilities list holds alert settings (email or Slack, minimum severity, package types) that send one message for every vulnerability Voight sees for the first time, with the projects it affects, whether or not those projects have alert settings of their own. The alerts go out after the nightly scan, so the project list is complete; a vulnerability first found by a deploy scan waits for it. Muted projects are left out. Two new events: `NightlyScanCompleted`, fired when the nightly scan has recorded its results (the alerts hang on it), and `VulnerabilityDiscovered`, fired when a scan writes a new vulnerability (a hook for the host). Publish and run the new `add_scope_to_voight_alert_settings_table` and `add_alerted_at_to_voight_vulnerabilities_table` migrations; the latter marks the vulnerabilities already known as alerted.
 

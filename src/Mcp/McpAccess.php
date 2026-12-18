@@ -44,8 +44,9 @@ final class McpAccess
     }
 
     /**
-     * Checks the host's policy for the project model. A denied `view` or `update` on a
-     * project reports "not found", like an invisible project; other denials report "not allowed".
+     * Checks the host's policy for a project, or for the project or customer model class.
+     * A denied `view` or `update` on a project reports "not found", like an invisible project;
+     * other denials report "not allowed".
      *
      * @throws McpToolError
      */
@@ -59,10 +60,8 @@ final class McpAccess
             throw McpToolError::unauthenticated();
         }
 
-        $projectModel = FilamentVoight::config()->getProjectModel();
-
         // Like Filament: without a policy there is nothing to check. Gate would deny.
-        if (Gate::getPolicyFor($projectModel) === null) {
+        if (Gate::getPolicyFor($target) === null) {
             return;
         }
 
