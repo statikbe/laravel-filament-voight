@@ -123,14 +123,14 @@ function registeredNames(TestListResponse $response): array
 it('hides the write tools and the onboarding prompt when write tools are off', function () {
     config(['filament-voight.mcp.write_tools' => false]);
 
-    expect(registeredNames(VoightServer::actingAs($this->user)->tools()))->not->toContain('create_project', 'create_project_token')
-        ->and(registeredNames(VoightLocalServer::tools()))->not->toContain('create_project', 'create_project_token')
+    expect(registeredNames(VoightServer::actingAs($this->user)->tools()))->not->toContain('create_customer', 'create_project', 'create_project_token')
+        ->and(registeredNames(VoightLocalServer::tools()))->not->toContain('create_customer', 'create_project', 'create_project_token')
         ->and(registeredNames(VoightLocalServer::prompts()))->not->toContain('onboard_project');
 });
 
 it('registers every tool and prompt by default', function () {
     expect(registeredNames(VoightLocalServer::tools()))->toBe([
-        'list_projects', 'get_project_vulnerabilities', 'get_upgrade_plan', 'find_package_usage',
-        'get_vulnerability', 'get_statistics', 'create_project', 'create_project_token', 'list_tags', 'assign_tags',
+        'list_projects', 'list_customers', 'get_project_vulnerabilities', 'get_upgrade_plan', 'find_package_usage',
+        'get_vulnerability', 'get_statistics', 'create_customer', 'create_project', 'create_project_token', 'list_tags', 'assign_tags',
     ])->and(registeredNames(VoightLocalServer::prompts()))->toBe(['triage_project', 'security_digest', 'onboard_project']);
 });

@@ -10,6 +10,7 @@ use Statikbe\FilamentVoight\Mcp\Prompts\OnboardProjectPrompt;
 use Statikbe\FilamentVoight\Mcp\Prompts\SecurityDigestPrompt;
 use Statikbe\FilamentVoight\Mcp\Prompts\TriageProjectPrompt;
 use Statikbe\FilamentVoight\Mcp\Tools\AssignTagsTool;
+use Statikbe\FilamentVoight\Mcp\Tools\CreateCustomerTool;
 use Statikbe\FilamentVoight\Mcp\Tools\CreateProjectTokenTool;
 use Statikbe\FilamentVoight\Mcp\Tools\CreateProjectTool;
 use Statikbe\FilamentVoight\Mcp\Tools\FindPackageUsageTool;
@@ -17,6 +18,7 @@ use Statikbe\FilamentVoight\Mcp\Tools\GetProjectVulnerabilitiesTool;
 use Statikbe\FilamentVoight\Mcp\Tools\GetStatisticsTool;
 use Statikbe\FilamentVoight\Mcp\Tools\GetUpgradePlanTool;
 use Statikbe\FilamentVoight\Mcp\Tools\GetVulnerabilityTool;
+use Statikbe\FilamentVoight\Mcp\Tools\ListCustomersTool;
 use Statikbe\FilamentVoight\Mcp\Tools\ListProjectsTool;
 use Statikbe\FilamentVoight\Mcp\Tools\ListTagsTool;
 
@@ -46,6 +48,7 @@ class VoightServer extends Server
         Each project's `stack` (PHP and framework versions, upgrade status) comes with `list_projects`; to check a
         list of known project codes, pass them as `project_codes` and read `missing_codes`.
         You only see the projects you have access to; an unknown project code may also be one you cannot see.
+        Customers are shared across teams: before creating a project or customer, find the customer with `list_customers`.
     MARKDOWN;
 
     /**
@@ -53,11 +56,13 @@ class VoightServer extends Server
      */
     protected array $tools = [
         ListProjectsTool::class,
+        ListCustomersTool::class,
         GetProjectVulnerabilitiesTool::class,
         GetUpgradePlanTool::class,
         FindPackageUsageTool::class,
         GetVulnerabilityTool::class,
         GetStatisticsTool::class,
+        CreateCustomerTool::class,
         CreateProjectTool::class,
         CreateProjectTokenTool::class,
         ListTagsTool::class,

@@ -65,6 +65,22 @@ abstract class VoightTool extends Tool
         ];
     }
 
+    /**
+     * A customer as CustomerDirectory describes it.
+     *
+     * @return array<string, Type>
+     */
+    protected static function customerOutputSchema(JsonSchema $schema): array
+    {
+        return [
+            'id' => $schema->string(),
+            'name' => $schema->string(),
+            'slug' => $schema->string(),
+            'tags' => $schema->array()->items($schema->object(['type' => $schema->string(), 'tag' => $schema->string()])),
+            'project_count' => $schema->integer()->description('Projects of this customer that you can see.'),
+        ];
+    }
+
     protected function minSeveritySchema(JsonSchema $schema): Type
     {
         return $schema->string()->enum(self::SEVERITIES)
