@@ -78,6 +78,13 @@ describe('create_project', function () {
         expect(Project::query()->where('project_code', 'NEW')->exists())->toBeFalse();
     });
 
+    it('rejects a blank customer id instead of ignoring it', function (string $blank) {
+        VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, ['project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer_id' => $blank])
+            ->assertHasErrors(['Unknown customer id']);
+
+        expect(Project::query()->where('project_code', 'NEW')->exists())->toBeFalse();
+    })->with(['', '  ']);
+
     it('rejects a customer name instead of ignoring it', function () {
         VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, ['project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer' => 'Acme'])
             ->assertHasErrors(['customer_id']);

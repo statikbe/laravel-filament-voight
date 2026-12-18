@@ -25,8 +25,8 @@ class CustomerDirectory
         if (filled($search)) {
             $pattern = '%' . trim($search) . '%';
             $query->where(fn (Builder $customers): Builder => $customers
-                ->where('name', 'like', $pattern)
-                ->orWhere('slug', 'like', $pattern));
+                ->whereLike('name', $pattern)
+                ->orWhereLike('slug', $pattern));
         }
 
         $total = (clone $query)->count();

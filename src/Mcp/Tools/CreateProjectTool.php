@@ -85,7 +85,7 @@ class CreateProjectTool extends VoightTool
         $access->authorize('create', $config->getProjectModel());
 
         $team = $this->resolveTeam($access, $request->get('team'));
-        $customer = filled($request->get('customer_id')) ? $this->customers->find($request->get('customer_id')) : null;
+        $customer = $request->get('customer_id') === null ? null : $this->customers->find($request->get('customer_id'));
 
         try {
             $project = $this->onboarding->createProject($request->get('project_code'), $request->get('name'), $request->get('repo_url'), $team, $customer);
