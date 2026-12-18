@@ -29,14 +29,16 @@ class OnboardProjectPrompt extends Prompt
             1. Inspect the repository: its lockfiles (composer.lock, package-lock.json, yarn.lock, pnpm-lock.yaml,
                bun.lock), its CI configuration, and a sensible project code and name. Check with `list_projects`
                that the project does not exist yet; ask me before creating anything if it might.
-            2. Call `create_project`. Ask me for the team when it is not obvious.
-            3. Call `create_project_token`. Treat the token as a secret: never write it to a tracked file.
-            4. Add a CI step, after dependencies are installed and per deployed environment, that downloads and runs
+            2. Find the project's customer with `list_customers`; ask me which one when it is not obvious. If it is
+               missing, ask me before calling `create_customer`.
+            3. Call `create_project` with the customer's id as `customer_id`. Ask me for the team when it is not obvious.
+            4. Call `create_project_token`. Treat the token as a secret: never write it to a tracked file.
+            5. Add a CI step, after dependencies are installed and per deployed environment, that downloads and runs
                the uploader: `curl -fsSL {$scriptUrl} | sh`. It needs VOIGHT_API_BASE_URL, VOIGHT_API_TOKEN,
                PROJECT_CODE and APP_ENV (the environment name).
-            5. Store VOIGHT_API_TOKEN as a CI secret, or tell me exactly where to add it if you cannot. Put the
+            6. Store VOIGHT_API_TOKEN as a CI secret, or tell me exactly where to add it if you cannot. Put the
                non-secret variables in the CI configuration.
-            6. Summarize what you changed and what I still need to do.
+            7. Summarize what you changed and what I still need to do.
             MARKDOWN);
     }
 }

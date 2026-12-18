@@ -63,6 +63,17 @@ class CustomerDirectory
     }
 
     /**
+     * By id only: names are not unique, and a slug changes when its customer is renamed.
+     *
+     * @throws McpToolError
+     */
+    public function find(string $id): Customer
+    {
+        return $this->query()->whereKey($id)->first()
+            ?? throw new McpToolError("Unknown customer id `{$id}`. Search with `list_customers`, or create it with `create_customer`.");
+    }
+
+    /**
      * @throws McpToolError when a customer with this name exists, ignoring case and surrounding spaces
      */
     public function create(string $name): Customer

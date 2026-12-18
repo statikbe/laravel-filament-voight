@@ -3,6 +3,7 @@
 use Laravel\Mcp\Server\Testing\TestListResponse;
 use Laravel\Sanctum\PersonalAccessToken;
 use Statikbe\FilamentVoight\Http\Middleware\AuthenticateProjectToken;
+use Statikbe\FilamentVoight\Mcp\Tools\CreateCustomerTool;
 use Statikbe\FilamentVoight\Mcp\Tools\CreateProjectTokenTool;
 use Statikbe\FilamentVoight\Mcp\Tools\CreateProjectTool;
 use Statikbe\FilamentVoight\Mcp\VoightLocalServer;
@@ -14,7 +15,7 @@ use Statikbe\FilamentVoight\Models\Team;
 beforeEach(function () {
     $this->myTeam = Team::factory()->create(['name' => 'Mine']);
     Team::factory()->create(['name' => 'Others']);
-    Customer::factory()->create(['name' => 'Acme']);
+    $this->acme = Customer::factory()->create(['name' => 'Acme']);
     $this->user = mcpUser($this->myTeam);
 });
 
@@ -25,7 +26,7 @@ describe('create_project', function () {
             'name' => 'New project',
             'repo_url' => 'https://github.com/statikbe/new',
             'team' => 'Mine',
-            'customer' => 'Acme',
+            'customer_id' => $this->acme->id,
         ]));
 
         expect($result['project'])->toBe(['code' => 'NEW', 'name' => 'New project', 'team' => 'Mine', 'customer' => 'Acme', 'tags' => []])
@@ -48,9 +49,40 @@ describe('create_project', function () {
         expect(Project::query()->where('project_code', 'NEW')->value('team_id'))->toBeNull();
     });
 
-    it('lists the valid customers for an unknown one', function () {
-        VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, ['project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer' => 'Nope'])
-            ->assertHasErrors(['Unknown customer `Nope`. Valid customers: Acme.']);
+    it('attaches a customer created over MCP', function () {
+        $customer = structuredContent(VoightServer::actingAs($this->user)->tool(CreateCustomerTool::class, ['name' => 'Globex']))['customer'];
+
+        $result = structuredContent(VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, [
+            'project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer_id' => $customer['id'],
+        ]));
+
+        expect($result['project']['customer'])->toBe('Globex');
+    });
+
+    it('tells customers with the same name apart by id', function () {
+        $namesake = Customer::factory()->create(['name' => 'Acme']);
+
+        foreach (['FIRST' => $this->acme, 'SECOND' => $namesake] as $code => $customer) {
+            VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, [
+                'project_code' => $code, 'name' => $code, 'team' => 'Mine', 'customer_id' => $customer->id,
+            ])->assertHasNoErrors();
+
+            expect(Project::query()->where('project_code', $code)->value('customer_id'))->toBe($customer->id);
+        }
+    });
+
+    it('points to the customer tools for an unknown customer id', function () {
+        VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, ['project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer_id' => 'nope'])
+            ->assertHasErrors(['Unknown customer id `nope`. Search with `list_customers`, or create it with `create_customer`.']);
+
+        expect(Project::query()->where('project_code', 'NEW')->exists())->toBeFalse();
+    });
+
+    it('rejects a customer name instead of ignoring it', function () {
+        VoightServer::actingAs($this->user)->tool(CreateProjectTool::class, ['project_code' => 'NEW', 'name' => 'New', 'team' => 'Mine', 'customer' => 'Acme'])
+            ->assertHasErrors(['customer_id']);
+
+        expect(Project::query()->where('project_code', 'NEW')->exists())->toBeFalse();
     });
 
     it('fails on a taken code without touching the existing project', function () {

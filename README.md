@@ -182,7 +182,7 @@ AI clients such as Claude Code or Cursor can query Voight over MCP: vulnerabilit
 
 ```dotenv
 VOIGHT_MCP_ENABLED=true
-# Hide the tools that create projects and project tokens:
+# Hide the write tools (create customers, projects and project tokens, assign tags):
 # VOIGHT_MCP_WRITE_TOOLS=false
 ```
 
@@ -216,9 +216,11 @@ FilamentVoight::resolveMcpAdminUsing(fn ($user): bool => $user->is_admin);
 FilamentVoight::resolveMcpVisibleProjectsUsing(fn ($query, $user) => $query->where(/* your rules */));
 ```
 
+Customers can be searched (`list_customers`) and created (`create_customer`); pass a customer's id to `create_project` to attach a new project. Customers are shared across teams, so remote users find all of them, not only those of their own projects.
+
 Tag types and tags can be read (`list_tags`) and assigned (`assign_tags`); see [Tags](#tags).
 
-When your app registers a policy for the project model, the MCP tools respect it (`viewAny`, `view`, `create`, `update`). See `specs/13-mcp-server.md` for the full design.
+When your app registers a policy for the project model, the MCP tools respect it (`viewAny`, `view`, `create`, `update`). The customer tools respect the policy for the customer model (`viewAny`, `create`). See `specs/13-mcp-server.md` for the full design.
 
 ## API reference
 
