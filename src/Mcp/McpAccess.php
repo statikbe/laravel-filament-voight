@@ -44,8 +44,9 @@ final class McpAccess
     }
 
     /**
-     * Checks the host's policy for a project, or for the project or customer model class. A denied `view` or `update` on a
-     * project reports "not found", like an invisible project; other denials report "not allowed".
+     * Checks the host's policy for a project, or for the project or customer model class.
+     * A denied `view` or `update` on a project reports "not found", like an invisible project;
+     * other denials report "not allowed".
      *
      * @throws McpToolError
      */

@@ -70,7 +70,7 @@ abstract class VoightTool extends Tool
      *
      * @return array<string, Type>
      */
-    protected static function customerOutputSchema(JsonSchema $schema): array
+    protected function customerOutputSchema(JsonSchema $schema): array
     {
         return [
             'id' => $schema->string(),

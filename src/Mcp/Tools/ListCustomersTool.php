@@ -40,7 +40,7 @@ class ListCustomersTool extends VoightTool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'customers' => $schema->array()->items($schema->object(self::customerOutputSchema($schema)))->required(),
+            'customers' => $schema->array()->items($schema->object($this->customerOutputSchema($schema)))->required(),
             ...$this->pagingOutputSchema($schema),
         ];
     }

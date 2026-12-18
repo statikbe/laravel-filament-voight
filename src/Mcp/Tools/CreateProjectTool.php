@@ -4,7 +4,6 @@ namespace Statikbe\FilamentVoight\Mcp\Tools;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Eloquent\Model;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -19,7 +18,7 @@ use Statikbe\FilamentVoight\Services\ProjectOnboardingService;
 
 class CreateProjectTool extends VoightTool
 {
-    private const int MAX_LISTED_OPTIONS = 50;
+    private const int MAX_LISTED_TEAMS = 50;
 
     protected string $name = 'create_project';
 
@@ -85,7 +84,8 @@ class CreateProjectTool extends VoightTool
         $access->authorize('create', $config->getProjectModel());
 
         $team = $this->resolveTeam($access, $request->get('team'));
-        $customer = $request->get('customer_id') === null ? null : $this->customers->find($request->get('customer_id'));
+        $customerId = $request->get('customer_id');
+        $customer = $customerId === null ? null : $this->customers->find($customerId);
 
         try {
             $project = $this->onboarding->createProject($request->get('project_code'), $request->get('name'), $request->get('repo_url'), $team, $customer);
@@ -114,16 +114,16 @@ class CreateProjectTool extends VoightTool
         );
 
         return (clone $teams)->where('name', $name)->first()
-            ?? throw new McpToolError("Unknown team `{$name}`. " . $this->options('teams you can use', $teams));
+            ?? throw new McpToolError("Unknown team `{$name}`. " . $this->teamOptions($teams));
     }
 
     /**
-     * @param  Builder<covariant Model>  $query
+     * @param  Builder<Team>  $teams
      */
-    private function options(string $label, Builder $query): string
+    private function teamOptions(Builder $teams): string
     {
-        $names = $query->limit(self::MAX_LISTED_OPTIONS)->pluck('name');
+        $names = $teams->limit(self::MAX_LISTED_TEAMS)->pluck('name');
 
-        return $names->isEmpty() ? "There are no {$label}." : 'Valid ' . $label . ': ' . $names->implode(', ') . '.';
+        return $names->isEmpty() ? 'There are no teams you can use.' : "Valid teams you can use: {$names->implode(', ')}.";
     }
 }

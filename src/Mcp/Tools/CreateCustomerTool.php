@@ -40,7 +40,7 @@ class CreateCustomerTool extends VoightTool
     public function outputSchema(JsonSchema $schema): array
     {
         return [
-            'customer' => $schema->object(self::customerOutputSchema($schema))->required(),
+            'customer' => $schema->object($this->customerOutputSchema($schema))->required(),
             'next_step' => $schema->string()->required(),
         ];
     }
