@@ -1,5 +1,6 @@
 <?php
 
+use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
@@ -40,12 +41,21 @@ it('is listed in the Settings navigation group only when accessible', function (
 
     expect($item->getGroup())->toBe(voightTrans('navigation.settings'))
         ->and($item->getUrl())->toBe(McpAccess::getUrl())
-        ->and($item->getLabel())->toBe(voightTrans('pages.mcp_access.title'))
-        ->and($item->isVisible())->toBeTrue();
+        ->and($item->getLabel())->toBe(voightTrans('pages.mcp_access.title'));
+
+    // Filament checks access when it registers the item, not on the item itself.
+    $registeredItems = function (): int {
+        $before = count(Filament::getCurrentOrDefaultPanel()->getNavigationItems());
+        McpAccess::registerNavigationItems();
+
+        return count(Filament::getCurrentOrDefaultPanel()->getNavigationItems()) - $before;
+    };
+
+    expect($registeredItems())->toBe(1);
 
     config(['filament-voight.mcp.enabled' => false]);
 
-    expect(McpAccess::getNavigationItems()[0]->isVisible())->toBeFalse();
+    expect($registeredItems())->toBe(0);
 });
 
 it('reports OAuth as available once the OAuth routes are registered', function () {
