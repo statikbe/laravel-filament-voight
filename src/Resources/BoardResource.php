@@ -59,7 +59,7 @@ class BoardResource extends Resource
     }
 
     /**
-     * Boards are created from a filtered table, see CreateBoardAction.
+     * Boards are created from a filtered table or a vulnerability, see CreateBoardAction.
      */
     public static function canCreate(): bool
     {

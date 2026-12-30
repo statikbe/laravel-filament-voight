@@ -8,16 +8,20 @@ use Statikbe\FilamentVoight\Enums\Severity;
 use Statikbe\FilamentVoight\Resources\Components\InstalledVersionRangeOperator;
 
 /**
+ * A board's criteria: a package filter, or one vulnerability.
+ *
  * Reads the package filter out of a table's query builder state, in the settings shape of ProjectPackageOperator,
  * so a board can re-check it later. Null means the filter does not map to one set of criteria.
  *
- * @phpstan-type Criteria array{package_id: list<string>, severities: list<string>, min_operator: string, min_version: string|null, max_operator: string, max_version: string|null}
+ * @phpstan-type PackageCriteria array{package_id: list<string>, severities: list<string>, min_operator: string, min_version: string|null, max_operator: string, max_version: string|null}
+ * @phpstan-type VulnerabilityCriteria array{vulnerability_id: string}
+ * @phpstan-type Criteria PackageCriteria|VulnerabilityCriteria
  */
 class BoardCriteria
 {
     /**
      * @param  array<string, mixed>|null  $filterState  State of a projects table's query builder.
-     * @return Criteria|null
+     * @return PackageCriteria|null
      */
     public static function fromProjectFilters(?array $filterState): ?array
     {
@@ -34,7 +38,7 @@ class BoardCriteria
 
     /**
      * @param  array<string, mixed>|null  $filterState  State of an installations table's query builder.
-     * @return Criteria|null
+     * @return PackageCriteria|null
      */
     public static function fromInstallationFilters(string $packageId, ?array $filterState): ?array
     {
@@ -78,7 +82,7 @@ class BoardCriteria
      *
      * @param  array<mixed>  $packageIds
      * @param  array<string, mixed>  $settings
-     * @return Criteria|null
+     * @return PackageCriteria|null
      */
     private static function normalize(array $packageIds, array $settings): ?array
     {

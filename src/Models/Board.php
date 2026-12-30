@@ -23,7 +23,7 @@ use Statikbe\FilamentVoight\Support\BoardCriteria;
  * @property string $id
  * @property string $name
  * @property int $created_by
- * @property Criteria|null $criteria The package filter the board was made from; null when it cannot be re-checked.
+ * @property Criteria|null $criteria The package filter or vulnerability the board was made from; null when it cannot be re-checked.
  * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -110,7 +110,9 @@ class Board extends Model
 
     public function criteriaSummary(): ?string
     {
-        return $this->criteriaOperator()?->getSummary();
+        return isset($this->criteria['vulnerability_id'])
+            ? $this->criteriaVulnerability()?->source_id
+            : $this->criteriaOperator()?->getSummary();
     }
 
     /**
@@ -120,6 +122,14 @@ class Board extends Model
      */
     public function affectedProjectIds(): ?array
     {
+        if (isset($this->criteria['vulnerability_id'])) {
+            // A removed vulnerability cannot be re-checked, which is not the same as fixed.
+            $affected = $this->criteriaVulnerability()?->affectedProjects()
+                ->whereIn('id', $this->projects()->select('voight_projects.id'));
+
+            return $affected ? array_values($affected->pluck('id')->all()) : null;
+        }
+
         $operator = $this->criteriaOperator();
 
         if ($operator === null) {
@@ -152,9 +162,16 @@ class Board extends Model
         return array_values($installs->whereIn('environment_id', $environments)->pluck('id')->all());
     }
 
+    private function criteriaVulnerability(): ?Vulnerability
+    {
+        $id = $this->criteria['vulnerability_id'] ?? null;
+
+        return $id === null ? null : Vulnerability::query()->find($id);
+    }
+
     private function criteriaOperator(): ?ProjectPackageOperator
     {
-        if ($this->criteria === null) {
+        if ($this->criteria === null || isset($this->criteria['vulnerability_id'])) {
             return null;
         }
 

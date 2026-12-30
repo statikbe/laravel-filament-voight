@@ -254,6 +254,7 @@ return [
                 'create' => 'Create board',
                 'create_from_installations_description' => 'Every project in the filtered table becomes a card in "To do".',
                 'create_from_projects_description' => 'Every selected project becomes a card in "To do".',
+                'create_from_vulnerability_description' => 'Every project this vulnerability currently affects becomes a card in "To do".',
                 'edit' => 'Rename & share',
                 'archive' => 'Archive',
                 'archive_description' => 'An archived board keeps its cards but is read-only. You can restore it later.',

@@ -2,20 +2,24 @@
 
 use Filament\Actions\Testing\TestAction;
 use Filament\QueryBuilder\Forms\Components\RuleBuilder;
+use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Enums\EnvironmentStage;
 use Statikbe\FilamentVoight\Enums\Severity;
+use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Project;
+use Statikbe\FilamentVoight\Models\Vulnerability;
 use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\PackageResource\Pages\ViewPackage;
 use Statikbe\FilamentVoight\Resources\PackageResource\RelationManagers\InstallationsRelationManager;
 use Statikbe\FilamentVoight\Resources\ProjectResource\Pages\ListProjects;
+use Statikbe\FilamentVoight\Resources\VulnerabilityResource\Pages\ViewVulnerability;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
 
 beforeEach(function () {
@@ -223,3 +227,41 @@ it('has no criteria when the installations filter does not map to one version ra
         ...queryBuilderRule('installed_version', 'inRange', ['max_version' => '2.0.0']),
     ]],
 ]);
+
+it('creates a board from a vulnerability with the currently affected projects', function () {
+    [$affected, $stale, $other] = collect(['Affected', 'Stale', 'Other'])->map(fn (string $name): Project => Project::factory()->create(['name' => $name]));
+    $vulnerability = Vulnerability::factory()->create();
+    $environment = Environment::factory()->for($affected)->create();
+    mcpFinding($environment, $vulnerability);
+    $staleEnvironment = Environment::factory()->for($stale)->create();
+    mcpFinding($staleEnvironment, $vulnerability);
+    AuditRun::factory()->for($staleEnvironment)->create(['started_at' => now()->addHour()]);
+    mcpFinding(Environment::factory()->for($other)->create(), Vulnerability::factory()->create());
+
+    Livewire::test(ViewVulnerability::class, ['record' => $vulnerability->id])
+        ->callAction('createBoard', ['name' => 'Patch it'])
+        ->assertHasNoFormErrors()
+        ->assertRedirect();
+
+    $board = Board::query()->sole();
+    expect($board->criteria)->toBe(['vulnerability_id' => $vulnerability->id])
+        ->and($board->projects->modelKeys())->toBe([$affected->id])
+        ->and($board->criteriaSummary())->toBe($vulnerability->source_id)
+        ->and($board->affectedProjectIds())->toBe([$affected->id])
+        ->and($board->affectedInstallIds())->toBeNull();
+
+    AuditRun::factory()->for($environment)->create(['started_at' => now()->addHour()]);
+    Once::flush();
+
+    expect($board->affectedProjectIds())->toBe([]);
+
+    $vulnerability->delete();
+
+    expect($board->affectedProjectIds())->toBeNull()
+        ->and($board->criteriaSummary())->toBeNull();
+});
+
+it('disables the action for a vulnerability that affects no project', function () {
+    Livewire::test(ViewVulnerability::class, ['record' => Vulnerability::factory()->create()->id])
+        ->assertActionDisabled('createBoard');
+});

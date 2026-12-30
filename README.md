@@ -349,8 +349,8 @@ php artisan voight:icons --json  # e.g. hand this to an LLM to remap the set to 
 
 Track which projects still need a package upgrade on a kanban board.
 
-- **Create:** filter the *Installations* tab of a package (e.g. on installed version) and choose **Create board**: every project in the filtered table becomes a card. Or select projects in the projects table and use the **Create board** bulk action.
-- **Track:** drag cards from *To do* to *In progress* and *Done*. A badge shows whether the project is **Still affected** or **Fixed**, from its current installed versions. Cards never move on their own.
+- **Create:** filter the *Installations* tab of a package (e.g. on installed version) and choose **Create board**: every project in the filtered table becomes a card. Or select projects in the projects table and use the **Create board** bulk action. Or choose **Create board** on a vulnerability: every project it currently affects becomes a card.
+- **Track:** drag cards from *To do* to *In progress* and *Done*. A badge shows whether the project is **Still affected** or **Fixed**, from its current installed versions, or from its current audit findings for a vulnerability board. Cards never move on their own.
 - **Share:** the owner picks the panel users who can view the board and move its cards. Nobody else can open it, admins included.
 - **Archive:** an archived board is read-only until the owner restores it.
 

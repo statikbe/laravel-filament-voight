@@ -12,13 +12,14 @@ use Illuminate\Database\Eloquent\Collection;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\Project;
+use Statikbe\FilamentVoight\Models\Vulnerability;
 use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\PackageResource\RelationManagers\InstallationsRelationManager;
 use Statikbe\FilamentVoight\Services\BoardService;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
 
 /**
- * Creates an upgrade board from a filtered table and opens it.
+ * Creates an upgrade board from a filtered table or a vulnerability and opens it.
  *
  * @phpstan-import-type Criteria from BoardCriteria
  */
@@ -64,6 +65,22 @@ class CreateBoardAction
                     BoardCriteria::fromProjectFilters($livewire->getTableFilterState('queryBuilder')),
                 )
             );
+    }
+
+    /**
+     * Header action: every project the vulnerability currently affects.
+     */
+    public static function forVulnerability(): Action
+    {
+        return self::configure(Action::make(self::NAME))
+            ->modalDescription(voightTrans('models.board.actions.create_from_vulnerability_description'))
+            ->disabled(fn (Vulnerability $record): bool => $record->affectedProjects()->doesntExist())
+            ->action(fn (Action $action, Vulnerability $record, array $data) => self::create(
+                $action,
+                $data,
+                $record->affectedProjects()->pluck('id')->all(),
+                ['vulnerability_id' => $record->id],
+            ));
     }
 
     /**
