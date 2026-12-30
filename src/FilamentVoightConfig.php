@@ -10,6 +10,7 @@ use Statikbe\FilamentVoight\Models\AlertRecipient;
 use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
+use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\DependencySync;
 use Statikbe\FilamentVoight\Models\Environment;
@@ -369,6 +370,14 @@ class FilamentVoightConfig
     }
 
     /**
+     * @return class-string<Board>
+     */
+    public function getBoardModel(): string
+    {
+        return $this->packageConfig('models.board', Board::class);
+    }
+
+    /**
      * @return class-string<Tag>
      */
     public function getTagModel(): string
@@ -467,6 +476,7 @@ class FilamentVoightConfig
             'voight-tag-type' => TagType::class,
             'voight-tag' => Tag::class,
             'voight-tag-rule' => TagRule::class,
+            'voight-board' => Board::class,
         ]);
     }
 

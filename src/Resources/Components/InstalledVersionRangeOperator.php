@@ -23,8 +23,18 @@ class InstalledVersionRangeOperator extends Operator
 
     private const MAX_OPERATORS = ['<' => '<', '<=' => '<='];
 
+    private const VERSION_PATTERN = '/^v?\d\S*$/i';
+
     /** Whether one version is required while the other is blank. */
     protected bool $versionRequired = true;
+
+    /**
+     * Whether the filter form accepts the version. The table skips a rule with a version it rejects.
+     */
+    public static function isValidVersion(string $version): bool
+    {
+        return preg_match(self::VERSION_PATTERN, $version) === 1 && VersionKey::for($version) !== null;
+    }
 
     #[\Override]
     public function getLabel(): string
@@ -89,9 +99,9 @@ class InstalledVersionRangeOperator extends Operator
     {
         return TextInput::make($name)
             ->label(voightTrans("models.package.installed_version.{$name}"))
-            ->regex('/^v?\d\S*$/i')
+            ->regex(self::VERSION_PATTERN)
             ->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
-                if (filled($value) && VersionKey::for((string) $value) === null) {
+                if (filled($value) && ! self::isValidVersion((string) $value)) {
                     $fail(voightTrans('models.package.installed_version.invalid'));
                 }
             })

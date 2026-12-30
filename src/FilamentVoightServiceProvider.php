@@ -239,6 +239,9 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
             'add_scope_to_voight_alert_settings_table',
             'add_alerted_at_to_voight_vulnerabilities_table',
             'create_exports_table',
+            'create_voight_boards_table',
+            'create_voight_board_project_table',
+            'create_voight_board_user_table',
         ];
     }
 }

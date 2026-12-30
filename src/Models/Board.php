@@ -1,0 +1,163 @@
+<?php
+
+namespace Statikbe\FilamentVoight\Models;
+
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Foundation\Auth\User;
+use Illuminate\Support\Carbon;
+use Statikbe\FilamentVoight\Facades\FilamentVoight;
+use Statikbe\FilamentVoight\Resources\Components\ProjectPackageOperator;
+use Statikbe\FilamentVoight\Support\BoardCriteria;
+
+/**
+ * An upgrade board: one card per project, moved from to do to done by the owner and the members.
+ *
+ * @phpstan-import-type Criteria from BoardCriteria
+ *
+ * @property string $id
+ * @property string $name
+ * @property int $created_by
+ * @property Criteria|null $criteria The package filter the board was made from; null when it cannot be re-checked.
+ * @property Carbon|null $archived_at
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+class Board extends Model
+{
+    use HasFactory;
+    use HasUlids;
+
+    protected $table = 'voight_boards';
+
+    protected $guarded = [];
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'criteria' => 'array',
+            'archived_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Model, $this>
+     */
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(FilamentVoight::config()->getUserModel(), 'created_by');
+    }
+
+    /**
+     * The users the board is shared with; the owner is not one of them.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function members(): BelongsToMany
+    {
+        /** @var class-string<User> $userModel */
+        $userModel = FilamentVoight::config()->getUserModel();
+
+        return $this->belongsToMany($userModel, 'voight_board_user', 'board_id', 'user_id');
+    }
+
+    /**
+     * @return BelongsToMany<Project, $this>
+     */
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(FilamentVoight::config()->getProjectModel(), 'voight_board_project', 'board_id', 'project_id')
+            ->withPivot('column', 'position');
+    }
+
+    /**
+     * Boards the user owns or is a member of. There is no admin exception.
+     *
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
+    public function scopeVisibleTo(Builder $query, ?Authenticatable $user): Builder
+    {
+        $userId = $user?->getAuthIdentifier();
+
+        return $query->where(fn (Builder $visible): Builder => $visible
+            ->where('created_by', $userId)
+            ->orWhereHas('members', fn (Builder $members): Builder => $members->whereKey($userId)));
+    }
+
+    public function isVisibleTo(?Authenticatable $user): bool
+    {
+        return static::query()->visibleTo($user)->whereKey($this->getKey())->exists();
+    }
+
+    public function isOwnedBy(?Authenticatable $user): bool
+    {
+        return $user !== null && (string) $this->created_by === (string) $user->getAuthIdentifier();
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    public function criteriaSummary(): ?string
+    {
+        return $this->criteriaOperator()?->getSummary();
+    }
+
+    /**
+     * Ids of the board's projects that still match the criteria in any environment; null without criteria.
+     *
+     * @return list<int>|null
+     */
+    public function affectedProjectIds(): ?array
+    {
+        $operator = $this->criteriaOperator();
+
+        if ($operator === null) {
+            return null;
+        }
+
+        $projects = FilamentVoight::config()->getProjectModel()::query()
+            ->whereIn('id', $this->projects()->select('voight_projects.id'));
+
+        return array_values($operator->apply($projects, 'id')->pluck('id')->all());
+    }
+
+    /**
+     * Ids of the installs on the board's projects that still match the criteria; null when single installs cannot be judged.
+     *
+     * @return list<int|string>|null
+     */
+    public function affectedInstallIds(): ?array
+    {
+        $installs = $this->criteriaOperator()?->matchingInstalls();
+
+        if ($installs === null) {
+            return null;
+        }
+
+        $environments = FilamentVoight::config()->getEnvironmentModel()::query()
+            ->select('id')
+            ->whereIn('project_id', $this->projects()->select('voight_projects.id'));
+
+        return array_values($installs->whereIn('environment_id', $environments)->pluck('id')->all());
+    }
+
+    private function criteriaOperator(): ?ProjectPackageOperator
+    {
+        if ($this->criteria === null) {
+            return null;
+        }
+
+        return ProjectPackageOperator::make('installed')->settings($this->criteria)->inverse(false);
+    }
+}

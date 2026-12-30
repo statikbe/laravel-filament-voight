@@ -6,6 +6,7 @@ use Statikbe\FilamentVoight\Models\AlertRecipient;
 use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
+use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\DependencySync;
 use Statikbe\FilamentVoight\Models\Environment;
@@ -218,6 +219,7 @@ return [
         // 'tag_type' => \Statikbe\FilamentVoight\Models\TagType::class,
         // 'tag' => \Statikbe\FilamentVoight\Models\Tag::class,
         // 'tag_rule' => \Statikbe\FilamentVoight\Models\TagRule::class,
+        // 'board' => \Statikbe\FilamentVoight\Models\Board::class,
         // 'user' => \App\Models\User::class,
     ],
 
@@ -272,5 +274,6 @@ return [
         'voight-tag-type' => TagType::class,
         'voight-tag' => Tag::class,
         'voight-tag-rule' => TagRule::class,
+        'voight-board' => Board::class,
     ],
 ];

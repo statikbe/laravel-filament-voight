@@ -12,6 +12,7 @@ use Statikbe\FilamentVoight\Enums\Severity;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\Environment;
+use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Vulnerability;
 
@@ -92,10 +93,29 @@ class ProjectPackageOperator extends InstalledVersionRangeOperator
      */
     private function projectsWithPackages(Collection $packages): Builder
     {
+        return $this->projectIdsOfEnvironments($this->installedInRange($packages)->select('environment_id'));
+    }
+
+    /**
+     * The installs that match on their own; null with severities, as those match on findings rather than installs.
+     *
+     * @return Builder<EnvironmentPackage>|null
+     */
+    public function matchingInstalls(): ?Builder
+    {
+        return $this->selectedSeverities() === [] ? $this->installedInRange($this->selectedPackages()) : null;
+    }
+
+    /**
+     * @param  Collection<int, Package>  $packages
+     * @return Builder<EnvironmentPackage>
+     */
+    private function installedInRange(Collection $packages): Builder
+    {
         $installed = FilamentVoight::config()->getEnvironmentPackageModel()::query()->whereIn('package_id', $packages->modelKeys());
         $this->versionConstraint()->apply($installed, $installed->qualifyColumn('version_sort'));
 
-        return $this->projectIdsOfEnvironments($installed->select('environment_id'));
+        return $installed;
     }
 
     /**
