@@ -4,6 +4,9 @@ All notable changes to `laravel-filament-voight` will be documented in this file
 
 ## Unreleased
 
+### Added 2026-12-30
+- Upgrade boards: create a kanban board from the filtered installations of a package or from selected projects, share it with panel users, and move each project from *To do* to *Done*. Cards show the installed versions and whether the project is still affected. Boards can be archived (read-only) and restored; only the owner and the members can open one. Publish and run the new `create_voight_boards_table`, `create_voight_board_project_table` and `create_voight_board_user_table` migrations, and rebuild the panel theme.
+
 ### Added 2026-12-18
 - MCP: search customers (`list_customers`) and create them (`create_customer`, refuses a name that exists). Customers are shared across teams, so every MCP user finds all of them; register a policy for the customer model (`viewAny`, `create`) to restrict this.
 
