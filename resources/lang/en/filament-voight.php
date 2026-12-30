@@ -246,8 +246,8 @@ return [
             'fields' => [
                 'name' => 'Name',
                 'owner' => 'Owner',
-                'members' => 'Shared with',
-                'members_help' => 'These users can view the board and move its cards.',
+                'members' => 'Members',
+                'members_help' => 'These users can move the cards. Every panel user can view the board.',
                 'progress' => 'Progress',
             ],
             'actions' => [
@@ -255,7 +255,7 @@ return [
                 'create_from_installations_description' => 'Every project in the filtered table becomes a card in "To do".',
                 'create_from_projects_description' => 'Every selected project becomes a card in "To do".',
                 'create_from_vulnerability_description' => 'Every project this vulnerability currently affects becomes a card in "To do".',
-                'edit' => 'Rename & share',
+                'edit' => 'Rename & members',
                 'archive' => 'Archive',
                 'archive_description' => 'An archived board keeps its cards but is read-only. You can restore it later.',
                 'restore' => 'Restore',

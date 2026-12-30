@@ -6,10 +6,8 @@ use BackedEnum;
 use Filament\Resources\Resource;
 use Filament\Tables\Table;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Database\Eloquent\Builder;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
-use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ListBoards;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ViewBoard;
 use Statikbe\FilamentVoight\Resources\BoardResource\Schemas\BoardTableSchema;
@@ -43,19 +41,6 @@ class BoardResource extends Resource
     public static function getPluralModelLabel(): string
     {
         return voightTrans('models.board.plural');
-    }
-
-    /**
-     * Only boards the user owns or is a member of. This feeds the list, the board page and global search.
-     *
-     * @return Builder<Board>
-     */
-    public static function getEloquentQuery(): Builder
-    {
-        /** @var Builder<Board> $query */
-        $query = parent::getEloquentQuery();
-
-        return $query->visibleTo(auth()->user());
     }
 
     /**

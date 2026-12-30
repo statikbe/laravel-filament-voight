@@ -21,8 +21,8 @@ use Statikbe\FilamentVoight\Resources\Components\BoardFields;
 use Statikbe\FilamentVoight\Services\BoardService;
 
 /**
- * The kanban page of one upgrade board. Ownership is checked on the model instead of through a policy: a host's
- * super admin bypasses policies, and boards have no admin override.
+ * The kanban page of one upgrade board, read-only for everyone but the owner and the members. That is checked on the
+ * model instead of through a policy: a host's super admin bypasses policies, and boards have no admin override.
  *
  * @method Board getRecord()
  */
@@ -37,18 +37,6 @@ class ViewBoard extends Page
     public function mount(int | string $record): void
     {
         $this->record = $this->resolveRecord($record);
-    }
-
-    /**
-     * Runs on every request of the page, so a removed member loses access at once.
-     *
-     * @param  array<string, mixed>  $parameters
-     */
-    public static function canAccess(array $parameters = []): bool
-    {
-        $board = $parameters['record'] ?? null;
-
-        return $board instanceof Board && $board->isVisibleTo(auth()->user());
     }
 
     public function getTitle(): string | Htmlable
@@ -71,6 +59,9 @@ class ViewBoard extends Page
 
     public function moveCard(int $projectId, string $column, int $index): void
     {
+        // Checked on every move, so a removed member is stopped on an open page.
+        abort_unless($this->getRecord()->canMoveCards(auth()->user()), 403);
+
         $target = BoardColumn::tryFrom($column);
 
         abort_if($target === null, 422);
@@ -131,7 +122,7 @@ class ViewBoard extends Page
             'cards' => $this->getCards()->groupBy('pivot.column'),
             'affectedProjectIds' => $this->getRecord()->affectedProjectIds(),
             'affectedInstallIds' => $this->getRecord()->affectedInstallIds(),
-            'isArchived' => $this->getRecord()->isArchived(),
+            'canMove' => ! $this->getRecord()->isArchived() && $this->getRecord()->canMoveCards(auth()->user()),
             'showsPackageNames' => count($this->getRecord()->packageIds()) > 1,
         ];
     }

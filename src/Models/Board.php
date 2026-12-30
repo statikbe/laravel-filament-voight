@@ -16,7 +16,7 @@ use Statikbe\FilamentVoight\Resources\Components\ProjectPackageOperator;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
 
 /**
- * An upgrade board: one card per project, moved from to do to done by the owner and the members.
+ * An upgrade board: one card per project, visible to every panel user and moved from to do to done by the owner and the members.
  *
  * @phpstan-import-type Criteria from BoardCriteria
  *
@@ -57,7 +57,7 @@ class Board extends Model
     }
 
     /**
-     * The users the board is shared with; the owner is not one of them.
+     * The users who may move cards besides the owner; the owner is not one of them.
      *
      * @return BelongsToMany<User, $this>
      */
@@ -78,29 +78,17 @@ class Board extends Model
             ->withPivot('column', 'position');
     }
 
-    /**
-     * Boards the user owns or is a member of. There is no admin exception.
-     *
-     * @param  Builder<static>  $query
-     * @return Builder<static>
-     */
-    public function scopeVisibleTo(Builder $query, ?Authenticatable $user): Builder
-    {
-        $userId = $user?->getAuthIdentifier();
-
-        return $query->where(fn (Builder $visible): Builder => $visible
-            ->where('created_by', $userId)
-            ->orWhereHas('members', fn (Builder $members): Builder => $members->whereKey($userId)));
-    }
-
-    public function isVisibleTo(?Authenticatable $user): bool
-    {
-        return static::query()->visibleTo($user)->whereKey($this->getKey())->exists();
-    }
-
     public function isOwnedBy(?Authenticatable $user): bool
     {
         return $user !== null && (string) $this->created_by === (string) $user->getAuthIdentifier();
+    }
+
+    /**
+     * Everyone can view a board; only the owner and the members move its cards. There is no admin exception.
+     */
+    public function canMoveCards(?Authenticatable $user): bool
+    {
+        return $this->isOwnedBy($user) || ($user !== null && $this->members()->whereKey($user->getAuthIdentifier())->exists());
     }
 
     public function isArchived(): bool

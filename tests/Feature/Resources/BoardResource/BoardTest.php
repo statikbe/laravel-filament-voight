@@ -99,14 +99,23 @@ it('refuses an unknown column and a project that is not on the board', function 
         ->and(DB::table('voight_board_project')->where('project_id', $foreign->id)->exists())->toBeFalse();
 });
 
-it('hides a board from everyone else', function () {
+it('shows every board read-only to other panel users', function () {
     // Outside "local", Filament refuses every user without a canAccessPanel() method before the page runs.
     config(['app.env' => 'local']);
-    $url = BoardResource::getUrl('view', ['record' => $this->board]);
+    $this->actingAs($this->outsider)->get(BoardResource::getUrl('view', ['record' => $this->board]))->assertOk();
+    Livewire::test(ListBoards::class)->assertCanSeeTableRecords([$this->board]);
 
-    $this->get($url)->assertOk();
-    $this->actingAs($this->outsider)->get($url)->assertNotFound();
-    Livewire::test(ListBoards::class)->assertCanNotSeeTableRecords([$this->board]);
+    boardPage($this->board)
+        ->assertSeeInOrder(['A', 'B', 'C'])
+        ->assertDontSeeHtml('x-sortable')
+        ->assertDontSeeHtml('moveCard(')
+        ->assertActionHidden(EditAction::class)
+        ->assertActionHidden('archive')
+        ->assertActionHidden(DeleteAction::class)
+        ->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)
+        ->assertForbidden();
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => ['A', 'B', 'C']]);
 });
 
 it('stops a removed member on the next request of an open page', function () {
@@ -196,19 +205,17 @@ it('deletes a board with its cards but keeps the projects', function () {
         ->and(Project::query()->count())->toBe(3);
 });
 
-it('lists own and shared boards, split in active and archived', function () {
-    $archived = Board::factory()->archived()->create(['created_by' => $this->owner->id]);
+it('lists all boards, split in active and archived', function () {
+    $archived = Board::factory()->archived()->create(['created_by' => $this->outsider->id]);
     $foreign = Board::factory()->create(['created_by' => $this->outsider->id]);
-    $shared = Board::factory()->create(['created_by' => $this->outsider->id]);
-    $shared->members()->attach($this->owner);
 
     Livewire::test(ListBoards::class)
-        ->assertCanSeeTableRecords([$this->board, $shared])
-        ->assertCanNotSeeTableRecords([$archived, $foreign])
+        ->assertCanSeeTableRecords([$this->board, $foreign])
+        ->assertCanNotSeeTableRecords([$archived])
         ->assertSee('0 of 3 done')
         ->set('activeTab', 'archived')
         ->assertCanSeeTableRecords([$archived])
-        ->assertCanNotSeeTableRecords([$this->board, $shared]);
+        ->assertCanNotSeeTableRecords([$this->board, $foreign]);
 });
 
 it('marks a project fixed only when no environment matches the criteria anymore', function () {
@@ -270,7 +277,7 @@ it('shows the installed versions of the packages a vulnerability covers', functi
     $vulnerability = Vulnerability::factory()->create();
     [$affected, $patched] = $this->projects;
     mcpFinding($environment = Environment::factory()->for($affected)->create(['name' => 'production']), $vulnerability, version: '1.0.0');
-    mcpFinding(Environment::factory()->for($patched)->create(), Vulnerability::factory()->create(), package: 'unrelated', version: '7.7.7');
+    mcpFinding(Environment::factory()->for($patched)->create(['name' => 'acceptance']), Vulnerability::factory()->create(), package: 'unrelated', version: '7.7.7');
     $package = Package::query()->where('name', 'lodash')->sole();
     VulnerablePackageRange::factory()->for($vulnerability)->for($package)->create();
     $fixed = EnvironmentPackage::factory()

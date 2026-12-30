@@ -6,7 +6,7 @@
 (version ranges in SQL)
 
 Filter on a package and its installed version, and make a kanban board of the
-projects that show. Share the board, and move each project from *To do* to
+projects that show. Add members, and move each project from *To do* to
 *Done*. Each card says whether the project is still affected.
 
 ---
@@ -22,7 +22,8 @@ the progress in one place.
 - **Create:** make a board directly from a filtered table.
 - **Track:** one card per project, in *To do*, *In progress* or *Done*.
 - **Check:** a badge shows *Still affected* or *Fixed*, from current data.
-- **Share:** the owner shares the board with individual panel users.
+- **Share:** every panel user sees every board. The owner picks the members who
+  can move its cards.
 - **Archive:** an archived board is read-only and keeps its cards.
 
 ## Non-goals
@@ -35,7 +36,7 @@ the progress in one place.
 ## Anti-goals
 
 - Cards that move on their own. A fixed project stays where a person put it.
-- An admin override. Only the owner and the members can open a board.
+- An admin override. Only the owner and the members can move cards.
 - A public link.
 
 ---
@@ -107,11 +108,11 @@ Cards start in *To do*, ordered by project name.
 
 ## Panel
 
-**Boards** in the Settings navigation group (after Tag types) lists the user's own and shared boards, in the
+**Boards** in the Settings navigation group (after Tag types) lists all boards, in the
 tabs *Active* and *Archived*.
 
 ```
-Upgrade acme                    [Rename & share] [Archive] [Delete]
+Upgrade acme                    [Rename & members] [Archive] [Delete]
 acme/library < 2.0.0
 
 To do (2)              In progress (1)        Done (1)
@@ -131,14 +132,15 @@ To do (2)              In progress (1)        Done (1)
 
 | | Owner | Member | Others |
 |---|---|---|---|
-| View, move cards | yes | yes | no |
+| View (list and board, archived too) | yes | yes | yes |
+| Move cards | yes | yes | no |
 | Rename, share, archive, restore, delete | yes | no | no |
 
-- The list and the board page use the same scope, `Board::visibleTo()`.
-- The page checks access on every request. A removed member is stopped at once.
+- "Others" means every other panel user. Their board is read-only.
+- Every move checks `Board::canMoveCards()`. A removed member is stopped at once.
 - The checks are on the model, not in a policy. A host's super admin can bypass
   policies, and boards have no admin override.
-- A member sees the name, customer, team and installed versions of every card,
+- Every panel user sees the name, customer, team and installed versions of every card,
   also for a project they cannot open.
 - A move is refused for an archived board, an unknown column, or a project that
   is not on the board. The board row is locked during a move.
@@ -147,7 +149,7 @@ To do (2)              In progress (1)        Done (1)
 
 - Both create actions: distinct projects, all pages, criteria, null criteria.
 - Moves: another column at the same index, reorder, insert, refused moves.
-- Access: outsider, removed member, owner-only actions.
+- Access: read-only outsider, removed member, owner-only actions.
 - Archive and restore, delete, list tabs.
 - Badge per environment, version and severity; no badge without criteria.
 - The number of queries does not grow with the number of cards.
@@ -157,3 +159,4 @@ To do (2)              In progress (1)        Done (1)
 | Date | Change |
 |---|---|
 | 2026-12-30 | First version |
+| 2026-12-30 | Every panel user can view every board; moving cards stays with owner and members. Requested by the user |

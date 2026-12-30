@@ -6,7 +6,7 @@
     /** @var \Illuminate\Support\Collection<string, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\Project>> $cards */
     /** @var list<int>|null $affectedProjectIds */
     /** @var list<int|string>|null $affectedInstallIds */
-    /** @var bool $isArchived */
+    /** @var bool $canMove */
     /** @var bool $showsPackageNames */
 @endphp
 <x-filament-panels::page>
@@ -35,7 +35,7 @@
                 <div
                     class="flex min-h-10 flex-col gap-2 {{ $columnCards->isEmpty() ? 'rounded-md border border-dashed border-gray-300 dark:border-white/10' : '' }}"
                     data-column="{{ $column->value }}"
-                    @unless ($isArchived)
+                    @if ($canMove)
                         x-sortable
                         x-sortable-group="board"
                         x-on:end.stop="
@@ -43,7 +43,7 @@
                                 $wire.moveCard(Number($event.item.getAttribute('x-sortable-item')), $event.to.dataset.column, $event.newDraggableIndex)
                             }
                         "
-                    @endunless
+                    @endif
                 >
                     @foreach ($columnCards as $project)
                         @php
@@ -64,11 +64,11 @@
                         <article
                             wire:key="board-card-{{ $project->id }}"
                             data-board-card="{{ $project->id }}"
-                            class="rounded-md bg-white p-3 text-xs shadow-xs ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10 {{ $isArchived ? '' : 'cursor-grab' }}"
-                            @unless ($isArchived)
+                            class="rounded-md bg-white p-3 text-xs shadow-xs ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10 {{ $canMove ? 'cursor-grab' : '' }}"
+                            @if ($canMove)
                                 x-sortable-item="{{ $project->id }}"
                                 x-sortable-handle
-                            @endunless
+                            @endif
                         >
                             <div class="flex items-center gap-2">
                                 {{-- Filled or hollow, so the status does not rely on colour alone. --}}
@@ -91,7 +91,7 @@
                                 </div>
 
                                 {{-- The keyboard and touch alternative for dragging. --}}
-                                @unless ($isArchived)
+                                @if ($canMove)
                                     <x-filament::dropdown placement="bottom-end" width="xs" wire:key="board-card-menu-{{ $project->id }}">
                                         <x-slot name="trigger">
                                             <x-filament::icon-button
@@ -114,7 +114,7 @@
                                             @endforeach
                                         </x-filament::dropdown.list>
                                     </x-filament::dropdown>
-                                @endunless
+                                @endif
                             </div>
 
                             <div class="{{ $isAffected === null ? '' : 'ps-4' }}">
