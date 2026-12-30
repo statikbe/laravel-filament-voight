@@ -40,6 +40,9 @@ enum VoightIcon: string
     #[IconDefinition(Heroicon::OutlinedTag, 'Sidebar navigation item for the tag types screen, where admins define classifications and their tags.')]
     case NavigationTagTypes = 'navigation.tag-types';
 
+    #[IconDefinition(Heroicon::OutlinedViewColumns, 'Navigation item for the upgrade boards list: kanban boards tracking which projects still need a package upgrade.')]
+    case NavigationBoards = 'navigation.boards';
+
     #[IconDefinition(Heroicon::OutlinedCommandLine, 'Sidebar navigation item for the MCP access page, where users connect AI assistants to Voight.')]
     case NavigationMcpAccess = 'navigation.mcp-access';
 
@@ -131,6 +134,12 @@ enum VoightIcon: string
     #[IconDefinition(Heroicon::OutlinedBellAlert, 'Tab on the vulnerabilities list with the alert settings for newly discovered vulnerabilities.')]
     case ListTabVulnerabilitiesAlertSettings = 'list-tab.vulnerabilities.alert-settings';
 
+    #[IconDefinition(Heroicon::OutlinedViewColumns, 'Preset tab on the upgrade boards list showing the boards in use.')]
+    case ListTabBoardsActive = 'list-tab.boards.active';
+
+    #[IconDefinition(Heroicon::OutlinedArchiveBox, 'Preset tab on the upgrade boards list showing the archived boards.')]
+    case ListTabBoardsArchived = 'list-tab.boards.archived';
+
     #[IconDefinition(Heroicon::OutlinedShieldExclamation, 'Preset tab on the packages list showing packages with open findings.')]
     case ListTabPackagesVulnerableInUse = 'list-tab.packages.vulnerable-in-use';
 
@@ -198,6 +207,18 @@ enum VoightIcon: string
 
     #[IconDefinition(Heroicon::OutlinedBackspace, 'Bulk action removing tags from all selected records in a table.')]
     case ActionRemoveTags = 'action.remove-tags';
+
+    #[IconDefinition(Heroicon::OutlinedViewColumns, 'Action creating an upgrade board from the projects in a filtered table.')]
+    case ActionCreateBoard = 'action.create-board';
+
+    #[IconDefinition(Heroicon::OutlinedArchiveBox, 'Action on an upgrade board archiving it, which makes it read-only.')]
+    case ActionArchiveBoard = 'action.archive-board';
+
+    #[IconDefinition(Heroicon::OutlinedArrowUturnLeft, 'Action on an archived upgrade board making it active again.')]
+    case ActionRestoreBoard = 'action.restore-board';
+
+    #[IconDefinition(Heroicon::EllipsisHorizontal, 'Menu button on an upgrade board card, moving the card to another column.')]
+    case ActionMoveCard = 'action.move-card';
 
     #[IconDefinition(Heroicon::OutlinedTag, 'Action on a record\'s page opening a modal to edit its tags.')]
     case ActionEditTags = 'action.edit-tags';

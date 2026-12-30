@@ -1,0 +1,291 @@
+<?php
+
+use Filament\Actions\DeleteAction;
+use Filament\Actions\EditAction;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Statikbe\FilamentVoight\Enums\BoardColumn;
+use Statikbe\FilamentVoight\Enums\Severity;
+use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\Environment;
+use Statikbe\FilamentVoight\Models\EnvironmentPackage;
+use Statikbe\FilamentVoight\Models\Package;
+use Statikbe\FilamentVoight\Models\Project;
+use Statikbe\FilamentVoight\Models\Vulnerability;
+use Statikbe\FilamentVoight\Resources\BoardResource;
+use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ListBoards;
+use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ViewBoard;
+use Statikbe\FilamentVoight\Services\BoardService;
+
+beforeEach(function () {
+    $this->owner = mcpUser();
+    $this->member = mcpUser();
+    $this->outsider = mcpUser();
+    $this->projects = collect(['A', 'B', 'C'])->map(fn (string $name): Project => Project::factory()->create(['name' => $name]));
+    $this->board = app(BoardService::class)->create($this->owner, 'Upgrade', $this->projects->pluck('id')->all(), [$this->member->id]);
+    $this->actingAs($this->owner);
+});
+
+function boardPage(Board $board): Testable
+{
+    return Livewire::test(ViewBoard::class, ['record' => $board->id]);
+}
+
+/**
+ * Project names per column, in card order.
+ *
+ * @return array<string, list<string>>
+ */
+function boardLayout(Board $board): array
+{
+    return $board->projects()->orderByPivot('position')->get()
+        ->groupBy('pivot.column')
+        ->map(fn ($cards): array => $cards->pluck('name')->all())
+        ->sortKeys()
+        ->all();
+}
+
+it('shows the cards to the owner and the members', function () {
+    foreach ([$this->owner, $this->member] as $user) {
+        $this->actingAs($user);
+
+        boardPage($this->board)->assertOk()->assertSeeInOrder(['A', 'B', 'C']);
+    }
+});
+
+it('moves a card to another column, also at the same index', function () {
+    $this->actingAs($this->member);
+
+    boardPage($this->board)
+        ->call('moveCard', $this->projects[0]->id, BoardColumn::InProgress->value, 0)
+        ->assertOk();
+
+    expect(boardLayout($this->board))->toBe([
+        BoardColumn::InProgress->value => ['A'],
+        BoardColumn::ToDo->value => ['B', 'C'],
+    ]);
+});
+
+it('reorders cards in a column', function (int $card, int $index, array $order) {
+    boardPage($this->board)->call('moveCard', $this->projects[$card]->id, BoardColumn::ToDo->value, $index);
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => $order]);
+})->with([
+    'down one' => [0, 1, ['B', 'A', 'C']],
+    'to the end' => [0, 2, ['B', 'C', 'A']],
+    'to the top' => [2, 0, ['C', 'A', 'B']],
+    'past the end' => [1, 99, ['A', 'C', 'B']],
+]);
+
+it('inserts a card between the cards of another column', function () {
+    $page = boardPage($this->board);
+    $page->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0);
+    $page->call('moveCard', $this->projects[1]->id, BoardColumn::Done->value, 1);
+    $page->call('moveCard', $this->projects[2]->id, BoardColumn::Done->value, 1);
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::Done->value => ['A', 'C', 'B']]);
+});
+
+it('refuses an unknown column and a project that is not on the board', function () {
+    $foreign = Project::factory()->create();
+
+    boardPage($this->board)->call('moveCard', $this->projects[0]->id, 'blocked', 0)->assertStatus(422);
+    expect(fn () => boardPage($this->board)->call('moveCard', $foreign->id, BoardColumn::Done->value, 0))->toThrow(ModelNotFoundException::class);
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => ['A', 'B', 'C']])
+        ->and(DB::table('voight_board_project')->where('project_id', $foreign->id)->exists())->toBeFalse();
+});
+
+it('hides a board from everyone else', function () {
+    // Outside "local", Filament refuses every user without a canAccessPanel() method before the page runs.
+    config(['app.env' => 'local']);
+    $url = BoardResource::getUrl('view', ['record' => $this->board]);
+
+    $this->get($url)->assertOk();
+    $this->actingAs($this->outsider)->get($url)->assertNotFound();
+    Livewire::test(ListBoards::class)->assertCanNotSeeTableRecords([$this->board]);
+});
+
+it('stops a removed member on the next request of an open page', function () {
+    $this->actingAs($this->member);
+    $page = boardPage($this->board);
+    $this->board->members()->detach($this->member);
+
+    $page->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)->assertForbidden();
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => ['A', 'B', 'C']]);
+});
+
+it('gives members no owner actions', function () {
+    $this->actingAs($this->member);
+
+    boardPage($this->board)
+        ->assertActionHidden(EditAction::class)
+        ->assertActionHidden('archive')
+        ->assertActionHidden(DeleteAction::class);
+
+    $this->board->update(['archived_at' => now()]);
+    boardPage($this->board)->assertActionHidden('restore');
+});
+
+it('lets the owner rename and share the board', function () {
+    boardPage($this->board)
+        ->mountAction(EditAction::class)
+        ->assertSchemaStateSet(['name' => 'Upgrade', 'members' => [$this->member->id]])
+        ->fillForm(['name' => 'Renamed', 'members' => [$this->outsider->id]])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($this->board->refresh()->name)->toBe('Renamed')
+        ->and($this->board->members->modelKeys())->toBe([$this->outsider->id]);
+});
+
+it('offers only panel users as new members and keeps members who lost access', function () {
+    $blocked = mcpUser();
+    $blocked->update(['name' => 'Aaa Blocked', 'email' => 'blocked@blocked.test']);
+    // More blocked users than the result limit, sorted before every allowed one.
+    foreach (range(1, 50) as $number) {
+        mcpUser()->update(['name' => "Aaa {$number}", 'email' => "{$number}@blocked.test"]);
+    }
+    $this->member->update(['email' => 'member@blocked.test']);
+
+    $page = boardPage($this->board)->mountAction(EditAction::class);
+    $members = $page->instance()->getSchema('mountedActionSchema0')->getComponent('members');
+
+    expect(array_keys($members->getSearchResults('')))->toEqualCanonicalizing([$this->outsider->id]);
+
+    $page->fillForm(['name' => 'Renamed', 'members' => [$this->member->id, $blocked->id]])
+        ->callMountedAction()
+        ->assertHasFormErrors(['members.1']);
+
+    // fillForm() merges arrays by index, so replace the whole list.
+    $page->set('mountedActions.0.data.members', [$this->member->id])
+        ->callMountedAction()
+        ->assertHasNoFormErrors();
+
+    expect($this->board->refresh()->name)->toBe('Renamed')
+        ->and($this->board->members->modelKeys())->toBe([$this->member->id]);
+});
+
+it('makes an archived board read-only until it is restored', function () {
+    $page = boardPage($this->board)
+        ->callAction('archive')
+        ->assertSee(voightTrans('models.board.archived'))
+        ->assertDontSeeHtml('x-sortable')
+        ->assertDontSeeHtml('moveCard(')
+        ->assertActionHidden(EditAction::class)
+        ->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)
+        ->assertNotified(voightTrans('models.board.notifications.archived'));
+
+    expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => ['A', 'B', 'C']]);
+
+    $page->callAction('restore')->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0);
+
+    expect(boardLayout($this->board))->toHaveKey(BoardColumn::Done->value, ['A']);
+});
+
+it('deletes a board with its cards but keeps the projects', function () {
+    boardPage($this->board)->callAction(DeleteAction::class)->assertRedirect(BoardResource::getUrl());
+
+    expect(Board::query()->count())->toBe(0)
+        ->and(DB::table('voight_board_project')->count())->toBe(0)
+        ->and(DB::table('voight_board_user')->count())->toBe(0)
+        ->and(Project::query()->count())->toBe(3);
+});
+
+it('lists own and shared boards, split in active and archived', function () {
+    $archived = Board::factory()->archived()->create(['created_by' => $this->owner->id]);
+    $foreign = Board::factory()->create(['created_by' => $this->outsider->id]);
+    $shared = Board::factory()->create(['created_by' => $this->outsider->id]);
+    $shared->members()->attach($this->owner);
+
+    Livewire::test(ListBoards::class)
+        ->assertCanSeeTableRecords([$this->board, $shared])
+        ->assertCanNotSeeTableRecords([$archived, $foreign])
+        ->assertSee('0 of 3 done')
+        ->set('activeTab', 'archived')
+        ->assertCanSeeTableRecords([$archived])
+        ->assertCanNotSeeTableRecords([$this->board, $shared]);
+});
+
+it('marks a project fixed only when no environment matches the criteria anymore', function () {
+    $package = Package::factory()->create();
+    [$affected, $fixed, $removed] = $this->projects;
+    $install = fn (Project $project, string $environment, string $version): EnvironmentPackage => EnvironmentPackage::factory()
+        ->for(Environment::factory()->for($project)->create(['name' => $environment]))
+        ->for($package)
+        ->create(['version' => $version]);
+    $install($affected, 'production', '1.0.0');
+    $install($affected, 'staging', '2.0.0');
+    $install($fixed, 'production', '2.0.0');
+    $this->board->update(['criteria' => ['package_id' => [$package->id], 'severities' => [], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => '2.0.0']]);
+
+    expect($this->board->affectedProjectIds())->toBe([$affected->id]);
+
+    boardPage($this->board)
+        ->assertSeeInOrder([voightTrans('models.board.status.affected'), 'A', '1.0.0', 'production', '2.0.0', voightTrans('models.board.status.fixed'), 'staging'])
+        ->assertSeeInOrder([voightTrans('models.board.status.fixed'), 'B', '2.0.0', 'production'])
+        ->assertSee($this->board->criteriaSummary())
+        ->assertSee('2 of 3 fixed');
+
+    EnvironmentPackage::query()->where('version', '1.0.0')->update(['version' => '2.0.1', 'version_sort' => EnvironmentPackage::query()->where('version', '2.0.0')->value('version_sort')]);
+
+    boardPage($this->board)->assertDontSee(voightTrans('models.board.status.affected'));
+});
+
+it('lists each version once and marks transitive installs once per card', function () {
+    $package = Package::factory()->create();
+    foreach (['acceptance', 'production', 'test'] as $name) {
+        EnvironmentPackage::factory()
+            ->for(Environment::factory()->for($this->projects[0])->create(['name' => $name]))
+            ->for($package)
+            ->create(['version' => '3.8.12', 'is_direct' => false]);
+    }
+    $this->board->update(['criteria' => ['package_id' => [$package->id], 'severities' => [], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => '4.0.0']]);
+    $mentions = fn (string $needle): int => substr_count(boardPage($this->board)->html(), $needle);
+
+    boardPage($this->board)->assertSeeInOrder(['3.8.12', 'acceptance', 'production', 'test', voightTrans('models.board.transitive')]);
+    expect($mentions('3.8.12'))->toBe(1)
+        ->and($mentions(voightTrans('models.board.transitive')))->toBe(1);
+
+    EnvironmentPackage::query()->whereRelation('environment', 'name', 'test')->update(['is_direct' => true]);
+
+    // Mixed: the two transitive environments are marked, plus the legend.
+    expect($mentions(voightTrans('models.board.transitive')))->toBe(3);
+});
+
+it('follows the severities of the criteria', function () {
+    $environments = $this->projects->map(fn (Project $project): Environment => Environment::factory()->for($project)->create());
+    mcpFinding($environments[0], Vulnerability::factory()->critical()->create());
+    mcpFinding($environments[1], Vulnerability::factory()->low()->create());
+    $this->board->update(['criteria' => ['package_id' => [Package::query()->sole()->id], 'severities' => [Severity::Critical->value], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => null]]);
+
+    expect($this->board->affectedProjectIds())->toBe([$this->projects[0]->id]);
+});
+
+it('shows no badge without criteria', function () {
+    boardPage($this->board)
+        ->assertDontSee(voightTrans('models.board.status.affected'))
+        ->assertDontSee(voightTrans('models.board.status.fixed'));
+});
+
+it('renders with the same number of queries for more cards', function () {
+    $package = Package::factory()->create();
+    $criteria = ['package_id' => [$package->id], 'severities' => [], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => null];
+    $countQueries = function (int $cards) use ($package, $criteria): int {
+        $projects = Project::factory()->count($cards)->create()->each(fn (Project $project) => EnvironmentPackage::factory()
+            ->for(Environment::factory()->for($project)->create())
+            ->for($package)
+            ->create());
+        $board = app(BoardService::class)->create($this->owner, 'Board', $projects->modelKeys(), [], $criteria);
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        boardPage($board)->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+
+    expect($countQueries(8))->toBe($countQueries(2));
+});

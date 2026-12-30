@@ -5,6 +5,7 @@ use Statikbe\FilamentVoight\Enums\VoightIcon;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Pages\McpAccess;
 use Statikbe\FilamentVoight\Resources\AuditRunResource\RelationManagers\FindingsRelationManager;
+use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\CustomerResource;
 use Statikbe\FilamentVoight\Resources\PackageResource;
 use Statikbe\FilamentVoight\Resources\PackageResource\RelationManagers\ActiveFindingsRelationManager;
@@ -35,6 +36,7 @@ it('resolves navigation icons through VoightIcon', function (string $navigable, 
     [ProjectResource::class, VoightIcon::NavigationProjects],
     [VulnerabilityResource::class, VoightIcon::NavigationVulnerabilities],
     [CustomerResource::class, VoightIcon::NavigationCustomers],
+    [BoardResource::class, VoightIcon::NavigationBoards],
 ]);
 
 it('resolves relation manager tab icons through VoightIcon', function (string $relationManager, VoightIcon $icon) {

@@ -8,6 +8,7 @@ use Filament\Panel;
 use Statikbe\FilamentVoight\Pages\McpAccess;
 use Statikbe\FilamentVoight\Resources\AuditFindingResource;
 use Statikbe\FilamentVoight\Resources\AuditRunResource;
+use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\CustomerResource;
 use Statikbe\FilamentVoight\Resources\EnvironmentResource;
 use Statikbe\FilamentVoight\Resources\EnvironmentResource\Pages\ListEnvironments;
@@ -40,6 +41,7 @@ class FilamentVoightPlugin implements Plugin
             AuditFindingResource::class,
             AuditRunResource::class,
             EnvironmentResource::class,
+            BoardResource::class,
         ]);
 
         // Unregistered host groups sort after these; ungrouped items and the blank group stay first.

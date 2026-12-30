@@ -32,6 +32,10 @@ return [
             'my_team' => 'My team',
             'critical_high_on_production' => 'Critical / high on production',
         ],
+        'boards' => [
+            'active' => 'Active',
+            'archived' => 'Archived',
+        ],
         'packages' => [
             'vulnerable_in_use' => 'Vulnerable in use',
         ],
@@ -143,6 +147,11 @@ return [
             'local' => 'Local',
             'other' => 'Other',
         ],
+        'board_column' => [
+            'to_do' => 'To do',
+            'in_progress' => 'In progress',
+            'done' => 'Done',
+        ],
         'alert_channel' => [
             'email' => 'Email',
             'slack' => 'Slack',
@@ -222,6 +231,42 @@ return [
     ],
 
     'models' => [
+        'board' => [
+            'label' => 'Board',
+            'plural' => 'Boards',
+            'empty_state' => 'Filter the installations of a package or the projects table, then choose "Create board".',
+            'progress' => ':done of :total done',
+            'archived' => 'Archived, read-only',
+            'fixed_summary' => ':fixed of :total fixed',
+            'transitive' => 'transitive',
+            'status' => [
+                'affected' => 'Still affected',
+                'fixed' => 'Fixed',
+            ],
+            'fields' => [
+                'name' => 'Name',
+                'owner' => 'Owner',
+                'members' => 'Shared with',
+                'members_help' => 'These users can view the board and move its cards.',
+                'progress' => 'Progress',
+            ],
+            'actions' => [
+                'create' => 'Create board',
+                'create_from_installations_description' => 'Every project in the filtered table becomes a card in "To do".',
+                'create_from_projects_description' => 'Every selected project becomes a card in "To do".',
+                'edit' => 'Rename & share',
+                'archive' => 'Archive',
+                'archive_description' => 'An archived board keeps its cards but is read-only. You can restore it later.',
+                'restore' => 'Restore',
+                'delete_description' => 'This deletes the board and its cards for everyone. The projects stay.',
+                'move' => 'Move :project',
+                'move_to' => 'Move to :column',
+            ],
+            'notifications' => [
+                'no_projects' => 'No projects match, so no board was created.',
+                'archived' => 'This board is archived. Its cards cannot be moved.',
+            ],
+        ],
         'tag_type' => [
             'label' => 'Tag type',
             'plural' => 'Tag types',
