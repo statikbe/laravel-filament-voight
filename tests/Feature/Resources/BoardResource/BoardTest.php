@@ -14,6 +14,7 @@ use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Models\Vulnerability;
+use Statikbe\FilamentVoight\Models\VulnerablePackageRange;
 use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ListBoards;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ViewBoard;
@@ -263,6 +264,28 @@ it('follows the severities of the criteria', function () {
     $this->board->update(['criteria' => ['package_id' => [Package::query()->sole()->id], 'severities' => [Severity::Critical->value], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => null]]);
 
     expect($this->board->affectedProjectIds())->toBe([$this->projects[0]->id]);
+});
+
+it('shows the installed versions of the packages a vulnerability covers', function () {
+    $vulnerability = Vulnerability::factory()->create();
+    [$affected, $patched] = $this->projects;
+    mcpFinding($environment = Environment::factory()->for($affected)->create(['name' => 'production']), $vulnerability, version: '1.0.0');
+    mcpFinding(Environment::factory()->for($patched)->create(), Vulnerability::factory()->create(), package: 'unrelated', version: '7.7.7');
+    $package = Package::query()->where('name', 'lodash')->sole();
+    VulnerablePackageRange::factory()->for($vulnerability)->for($package)->create();
+    $fixed = EnvironmentPackage::factory()
+        ->for(Environment::factory()->for($patched)->create(['name' => 'staging']))
+        ->for($package)
+        ->create(['version' => '2.0.0']);
+    $this->board->update(['criteria' => ['vulnerability_id' => $vulnerability->id]]);
+
+    expect($this->board->packageIds())->toBe([$package->id])
+        ->and($this->board->affectedInstallIds())->toBe([EnvironmentPackage::query()->where(['environment_id' => $environment->id, 'package_id' => $package->id])->value('id')])
+        ->not->toContain($fixed->id);
+
+    boardPage($this->board)
+        ->assertSeeInOrder(['A', '1.0.0', 'production', 'B', '2.0.0', voightTrans('models.board.status.fixed'), 'staging'])
+        ->assertDontSee('7.7.7');
 });
 
 it('shows no badge without criteria', function () {

@@ -116,6 +116,20 @@ class Board extends Model
     }
 
     /**
+     * The packages the board tracks: those of the criteria, or those the vulnerability's advisory covers.
+     *
+     * @return list<string>
+     */
+    public function packageIds(): array
+    {
+        if (! isset($this->criteria['vulnerability_id'])) {
+            return $this->criteria['package_id'] ?? [];
+        }
+
+        return array_values($this->criteriaVulnerability()?->vulnerablePackageRanges()->distinct()->pluck('package_id')->all() ?? []);
+    }
+
+    /**
      * Ids of the board's projects that still match the criteria in any environment; null without criteria.
      *
      * @return list<int>|null
@@ -149,17 +163,54 @@ class Board extends Model
      */
     public function affectedInstallIds(): ?array
     {
+        if (isset($this->criteria['vulnerability_id'])) {
+            return $this->vulnerableInstallIds();
+        }
+
         $installs = $this->criteriaOperator()?->matchingInstalls();
 
         if ($installs === null) {
             return null;
         }
 
-        $environments = FilamentVoight::config()->getEnvironmentModel()::query()
+        return array_values($installs->whereIn('environment_id', $this->environmentIds())->pluck('id')->all());
+    }
+
+    /**
+     * Installs with a current finding of the criteria's vulnerability; null when that no longer exists.
+     *
+     * @return list<int|string>|null
+     */
+    private function vulnerableInstallIds(): ?array
+    {
+        $vulnerability = $this->criteriaVulnerability();
+
+        if ($vulnerability === null) {
+            return null;
+        }
+
+        $findings = AuditFinding::constrainToCurrent(AuditFinding::query())
+            ->where('vulnerability_id', $vulnerability->id)
+            ->with('auditRun:id,environment_id')
+            ->get()
+            ->mapWithKeys(fn (AuditFinding $finding): array => ["{$finding->auditRun->environment_id}|{$finding->package_id}|{$finding->installed_version}" => true]);
+
+        return array_values(FilamentVoight::config()->getEnvironmentPackageModel()::query()
+            ->whereIn('environment_id', $this->environmentIds())
+            ->whereIn('package_id', $this->packageIds())
+            ->get()
+            ->filter(fn (EnvironmentPackage $installed): bool => $findings->has("{$installed->environment_id}|{$installed->package_id}|{$installed->version}"))
+            ->modelKeys());
+    }
+
+    /**
+     * @return Builder<Environment>
+     */
+    private function environmentIds(): Builder
+    {
+        return FilamentVoight::config()->getEnvironmentModel()::query()
             ->select('id')
             ->whereIn('project_id', $this->projects()->select('voight_projects.id'));
-
-        return array_values($installs->whereIn('environment_id', $environments)->pluck('id')->all());
     }
 
     private function criteriaVulnerability(): ?Vulnerability

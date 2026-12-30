@@ -132,7 +132,7 @@ class ViewBoard extends Page
             'affectedProjectIds' => $this->getRecord()->affectedProjectIds(),
             'affectedInstallIds' => $this->getRecord()->affectedInstallIds(),
             'isArchived' => $this->getRecord()->isArchived(),
-            'showsPackageNames' => count($this->getRecord()->criteria['package_id'] ?? []) > 1,
+            'showsPackageNames' => count($this->getRecord()->packageIds()) > 1,
         ];
     }
 
@@ -143,7 +143,7 @@ class ViewBoard extends Page
      */
     private function getCards(): Collection
     {
-        $packageIds = $this->getRecord()->criteria['package_id'] ?? [];
+        $packageIds = $this->getRecord()->packageIds();
 
         return $this->getRecord()->projects()
             ->with([

@@ -130,7 +130,7 @@
 
                                     <dl class="{{ $showsPackageNames ? 'mt-1' : 'mt-3' }} grid grid-cols-[minmax(4rem,max-content)_1fr] gap-x-3 gap-y-1.5">
                                         @foreach ($packageInstalls->groupBy('version') as $version => $versionInstalls)
-                                            @php $isFixed = $versionInstalls->first()['isFixed']; @endphp
+                                            @php $isFixed = ! $versionInstalls->contains('isFixed', false); @endphp
                                             <dt class="font-mono {{ $isFixed ? 'text-gray-500 dark:text-gray-400' : 'font-semibold text-gray-950 dark:text-white' }}">
                                                 {{ $version }}
                                                 @if ($isFixed)

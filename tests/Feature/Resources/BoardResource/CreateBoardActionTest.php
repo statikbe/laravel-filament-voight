@@ -248,7 +248,7 @@ it('creates a board from a vulnerability with the currently affected projects', 
         ->and($board->projects->modelKeys())->toBe([$affected->id])
         ->and($board->criteriaSummary())->toBe($vulnerability->source_id)
         ->and($board->affectedProjectIds())->toBe([$affected->id])
-        ->and($board->affectedInstallIds())->toBeNull();
+        ->and($board->affectedInstallIds())->toBe([]);
 
     AuditRun::factory()->for($environment)->create(['started_at' => now()->addHour()]);
     Once::flush();
