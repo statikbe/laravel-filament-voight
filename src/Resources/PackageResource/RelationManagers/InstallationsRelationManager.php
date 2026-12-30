@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Livewire\Attributes\Url;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
+use Statikbe\FilamentVoight\Resources\Components\CreateBoardAction;
 use Statikbe\FilamentVoight\Resources\Components\EnvironmentNameColumn;
 use Statikbe\FilamentVoight\Resources\Components\EnvironmentStageConstraint;
 use Statikbe\FilamentVoight\Resources\Components\InstalledVersionConstraint;
@@ -106,6 +107,9 @@ class InstallationsRelationManager extends RelationManager
                             ->nullable(),
                     ]),
             ], layout: FiltersLayout::AboveContentCollapsible)
+            ->headerActions([
+                CreateBoardAction::forInstallations(),
+            ])
             ->recordActions([
                 WhyInstalledAction::make(),
             ])

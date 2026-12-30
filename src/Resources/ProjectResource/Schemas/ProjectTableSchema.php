@@ -28,6 +28,7 @@ use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Resources\Components\ApplyTagsBulkAction;
+use Statikbe\FilamentVoight\Resources\Components\CreateBoardAction;
 use Statikbe\FilamentVoight\Resources\Components\EnvironmentStageConstraint;
 use Statikbe\FilamentVoight\Resources\Components\ProjectConstraint;
 use Statikbe\FilamentVoight\Resources\Components\ProjectPackageConstraint;
@@ -158,6 +159,7 @@ class ProjectTableSchema
             ->toolbarActions([
                 ExportBulkAction::make()
                     ->exporter(ProjectExporter::class),
+                CreateBoardAction::forProjects(),
                 ApplyTagsBulkAction::make(),
                 RemoveTagsBulkAction::make(),
                 DeleteBulkAction::make(),
