@@ -88,6 +88,6 @@ class PackageInfolistSchema
     private static function latestFindingsQuery(Package $package): HasMany
     {
         return $package->findings()
-            ->whereIn('audit_run_id', (FilamentVoight::config()->getAuditRunModel())::latestIdsPerEnvironment());
+            ->whereIn('audit_run_id', (FilamentVoight::config()->getAuditRunModel())::latestCompletedIdsPerEnvironment());
     }
 }

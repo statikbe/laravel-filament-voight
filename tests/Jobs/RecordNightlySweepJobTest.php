@@ -9,11 +9,14 @@ use Statikbe\FilamentVoight\Events\NightlyScanCompleted;
 use Statikbe\FilamentVoight\Jobs\RecordNightlySweepJob;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
+use Statikbe\FilamentVoight\Models\DependencySync;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
+use Statikbe\FilamentVoight\Models\EnvironmentVulnerability;
 use Statikbe\FilamentVoight\Models\NightlySweep;
 use Statikbe\FilamentVoight\Models\OsvScan;
 use Statikbe\FilamentVoight\Models\Package;
+use Statikbe\FilamentVoight\Models\Vulnerability;
 
 beforeEach(function () {
     config()->set('filament-voight.scanner.url', 'https://scanner.test/scans');
@@ -99,6 +102,19 @@ it('records a sweep once when the job runs twice', function () {
         ->and($sweep->refresh()->status)->toBe(NightlySweepStatus::Completed);
 });
 
+it('records a sweep once when a deadlock rolls back the first attempt', function () {
+    deadlockOnFirstRecording();
+    $environments = Environment::factory()->count(2)->create();
+    $sweep = NightlySweep::factory()->create(['status' => NightlySweepStatus::Recording, 'environment_ids' => $environments->pluck('id')->all()]);
+    OsvScan::factory()->packages()->create(['nightly_sweep_id' => $sweep->id, 'status' => OsvScanStatus::Completed]);
+    fakeScanner();
+
+    RecordNightlySweepJob::dispatchSync($sweep);
+
+    expect(AuditRun::count())->toBe(2)
+        ->and($sweep->refresh()->status)->toBe(NightlySweepStatus::Completed);
+});
+
 it('announces a completed nightly scan once, after its results are recorded', function () {
     Event::fake([NightlyScanCompleted::class]);
 
@@ -127,3 +143,22 @@ it('does not announce a nightly scan that failed', function () {
 
     Event::assertNotDispatched(NightlyScanCompleted::class);
 });
+
+it('marks a vulnerability fixed after an upgrade, unless the scanner skipped the package', function (array $skipped, bool $isFixed) {
+    $environment = Environment::factory()->create();
+    $vulnerability = Vulnerability::factory()->create();
+    mcpFinding($environment, $vulnerability);
+    $history = EnvironmentVulnerability::factory()->for($environment)->for($vulnerability)->create();
+    $environment->environmentPackages()->update(['version' => '2.0.0']);
+    DependencySync::factory()->for($environment)->create();
+    $sweep = NightlySweep::factory()->create(['status' => NightlySweepStatus::Recording, 'environment_ids' => [$environment->id], 'started_at' => now()]);
+    OsvScan::factory()->packages()->create(['nightly_sweep_id' => $sweep->id, 'status' => OsvScanStatus::Completed]);
+    fakeScanner(['findings' => [], 'vulnerabilities' => [], 'summary' => ['skipped_packages' => $skipped]]);
+
+    RecordNightlySweepJob::dispatchSync($sweep);
+
+    expect($history->refresh()->isOpen())->toBe(! $isFixed);
+})->with([
+    'checked' => [[], true],
+    'skipped' => [[['ecosystem' => 'npm', 'name' => 'lodash', 'version' => '2.0.0', 'reason' => 'x']], false],
+]);

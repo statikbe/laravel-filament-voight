@@ -243,6 +243,12 @@ return [
                 'affected' => 'Still affected',
                 'fixed' => 'Fixed',
             ],
+            'history' => [
+                'label' => 'History',
+                'move' => ':from to :to',
+                'system' => 'Audit run',
+                'deleted_user' => 'Deleted user',
+            ],
             'fields' => [
                 'name' => 'Name',
                 'owner' => 'Owner',
@@ -259,7 +265,7 @@ return [
                 'archive' => 'Archive',
                 'archive_description' => 'An archived board keeps its cards but is read-only. You can restore it later.',
                 'restore' => 'Restore',
-                'delete_description' => 'This deletes the board and its cards for everyone. The projects stay.',
+                'delete_description' => 'This deletes the board, its cards and their history for everyone. The projects stay.',
                 'move' => 'Move :project',
                 'move_to' => 'Move to :column',
             ],

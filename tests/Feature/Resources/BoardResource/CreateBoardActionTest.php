@@ -2,7 +2,6 @@
 
 use Filament\Actions\Testing\TestAction;
 use Filament\QueryBuilder\Forms\Components\RuleBuilder;
-use Illuminate\Support\Once;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Statikbe\FilamentVoight\Enums\BoardColumn;
@@ -21,6 +20,7 @@ use Statikbe\FilamentVoight\Resources\PackageResource\RelationManagers\Installat
 use Statikbe\FilamentVoight\Resources\ProjectResource\Pages\ListProjects;
 use Statikbe\FilamentVoight\Resources\VulnerabilityResource\Pages\ViewVulnerability;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
+use Statikbe\FilamentVoight\Support\CurrentAuditRuns;
 
 beforeEach(function () {
     $this->owner = mcpUser();
@@ -251,7 +251,7 @@ it('creates a board from a vulnerability with the currently affected projects', 
         ->and($board->affectedInstallIds())->toBe([]);
 
     AuditRun::factory()->for($environment)->create(['started_at' => now()->addHour()]);
-    Once::flush();
+    app(CurrentAuditRuns::class)->forget();
 
     expect($board->affectedProjectIds())->toBe([]);
 

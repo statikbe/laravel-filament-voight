@@ -65,6 +65,19 @@ final class ScanResponse
     }
 
     /**
+     * Packages the scanner could not check, for example because their version is not a release.
+     *
+     * @return list<string> "type|name"
+     */
+    public function skippedPackageKeys(): array
+    {
+        return array_values(array_map(
+            fn (array $package): string => self::ecosystemToType((string) ($package['ecosystem'] ?? ''))->value . '|' . (string) ($package['name'] ?? ''),
+            array_filter($this->skippedPackages, is_array(...)),
+        ));
+    }
+
+    /**
      * Highest numeric severity seen per vulnerability id across all findings.
      * A null value means the vulnerability was reported without a group score.
      *

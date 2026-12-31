@@ -110,7 +110,7 @@ class AuditRun extends Model
     /**
      * Subquery selecting, for each environment, the id of its most recent AuditRun (by started_at).
      *
-     * Intended for use in `whereIn('audit_run_id', AuditRun::latestIdsPerEnvironment())`.
+     * For lists of runs. Current findings come from latestCompletedIdsPerEnvironment().
      *
      * @return Builder<AuditRun>
      */

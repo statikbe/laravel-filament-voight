@@ -7,11 +7,13 @@ use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\BoardCardMove;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\DependencySync;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\EnvironmentSystemDetail;
+use Statikbe\FilamentVoight\Models\EnvironmentVulnerability;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Models\Tag;
@@ -220,6 +222,8 @@ return [
         // 'tag' => \Statikbe\FilamentVoight\Models\Tag::class,
         // 'tag_rule' => \Statikbe\FilamentVoight\Models\TagRule::class,
         // 'board' => \Statikbe\FilamentVoight\Models\Board::class,
+        // 'board_card_move' => \Statikbe\FilamentVoight\Models\BoardCardMove::class,
+        // 'environment_vulnerability' => \Statikbe\FilamentVoight\Models\EnvironmentVulnerability::class,
         // 'user' => \App\Models\User::class,
     ],
 
@@ -275,5 +279,7 @@ return [
         'voight-tag' => Tag::class,
         'voight-tag-rule' => TagRule::class,
         'voight-board' => Board::class,
+        'voight-board-card-move' => BoardCardMove::class,
+        'voight-environment-vulnerability' => EnvironmentVulnerability::class,
     ],
 ];

@@ -35,7 +35,8 @@ the progress in one place.
 
 ## Anti-goals
 
-- Cards that move on their own. A fixed project stays where a person put it.
+- Cards that move on their own on a board made from a package filter. Boards made
+  from a vulnerability do move cards: see `22-board-automation.md`.
 - An admin override. Only the owner and the members can move cards.
 - A public link.
 
@@ -160,3 +161,4 @@ To do (2)              In progress (1)        Done (1)
 |---|---|
 | 2026-12-30 | First version |
 | 2026-12-30 | Every panel user can view every board; moving cards stays with owner and members. Requested by the user |
+| 2026-12-31 | Cards on vulnerability boards move after a scan, cards show their history and the project's tags. Before, no card moved on its own; now a deployed fix must show without manual work. Approved by the user. See `22-board-automation.md` |

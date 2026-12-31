@@ -3,10 +3,14 @@
 namespace Statikbe\FilamentVoight\Services;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Statikbe\FilamentVoight\Enums\BoardColumn;
+use Statikbe\FilamentVoight\Enums\EnvironmentStage;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\Environment;
+use Statikbe\FilamentVoight\Models\EnvironmentVulnerability;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
 
 /**
@@ -16,6 +20,8 @@ use Statikbe\FilamentVoight\Support\BoardCriteria;
  */
 class BoardService
 {
+    public function __construct(private EnvironmentVulnerabilityTracker $tracker) {}
+
     /**
      * @param  array<int, int|string>  $projectIds  Every project becomes a card in "to do", ordered by name.
      * @param  array<int, int|string>  $memberIds
@@ -60,35 +66,143 @@ class BoardService
      *
      * @param  int  $index  Place among the other cards of the target column, from 0.
      */
-    public function moveCard(Board $board, int $projectId, BoardColumn $column, int $index): bool
+    public function moveCard(Board $board, int $projectId, BoardColumn $column, int $index, Authenticatable $user): bool
     {
-        return DB::transaction(function () use ($board, $projectId, $column, $index): bool {
-            // Locks the board, so two people moving cards at once cannot end up with the same position.
-            $board = $board->newQuery()->whereKey($board->getKey())->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($board, $projectId, $column, $index, $user): bool {
+            $board = $this->lock($board);
 
             if ($board->isArchived()) {
                 return false;
             }
 
-            $board->projects()->findOrFail($projectId);
-
-            $others = DB::table('voight_board_project')
-                ->where('board_id', $board->getKey())
-                ->where('column', $column->value)
-                ->where('project_id', '!=', $projectId);
-
-            $position = (clone $others)->orderBy('position')->offset(max(0, $index))->limit(1)->value('position');
-
-            if ($position === null) {
-                $last = $others->max('position');
-                $position = $last === null ? 0 : $last + 1;
-            } else {
-                $others->where('position', '>=', $position)->increment('position');
-            }
-
-            $board->projects()->updateExistingPivot($projectId, ['column' => $column, 'position' => $position]);
+            $this->placeCard($board, $projectId, $column, $index, ['user_id' => $user->getAuthIdentifier()]);
 
             return true;
         });
+    }
+
+    /**
+     * Moves the cards of the environment's project on every board of these vulnerabilities, to where the
+     * vulnerability's history says they belong. Boards made from a package filter only move by hand.
+     *
+     * @param  array<int, string>  $vulnerabilityIds
+     */
+    public function moveCardsAutomatically(string $environmentId, array $vulnerabilityIds, string $auditRunId): void
+    {
+        $environment = FilamentVoight::config()->getEnvironmentModel()::query()->find($environmentId);
+
+        if ($environment === null) {
+            return;
+        }
+
+        $boards = FilamentVoight::config()->getBoardModel()::query()
+            ->whereNull('archived_at')
+            ->whereIn('criteria->vulnerability_id', $vulnerabilityIds)
+            ->whereHas('projects', fn (Builder $projects): Builder => $projects->whereKey($environment->project_id))
+            ->get();
+
+        foreach ($boards as $board) {
+            DB::transaction(function () use ($board, $environment, $auditRunId): void {
+                $board = $this->lock($board);
+                $card = $board->projects()->find($environment->project_id);
+                $vulnerabilityId = $board->criteria['vulnerability_id'] ?? null;
+
+                if ($board->isArchived() || $card === null || $vulnerabilityId === null) {
+                    return;
+                }
+
+                $current = BoardColumn::from($card->getRelationValue('pivot')->column);
+                $target = $this->automaticColumn($environment, $vulnerabilityId, $current);
+
+                if ($target !== $current) {
+                    // At the end of the column.
+                    $this->placeCard($board, $environment->project_id, $target, PHP_INT_MAX, [
+                        'is_automatic' => true,
+                        'audit_run_id' => FilamentVoight::config()->getAuditRunModel()::query()->whereKey($auditRunId)->value('id'),
+                    ]);
+                }
+            });
+        }
+    }
+
+    /**
+     * The column a card belongs in now that the vulnerability was fixed or came back in the environment.
+     */
+    private function automaticColumn(Environment $changed, string $vulnerabilityId, BoardColumn $current): BoardColumn
+    {
+        $isProduction = fn (Environment $environment): bool => EnvironmentStage::fromName($environment->name) === EnvironmentStage::Production;
+
+        $production = FilamentVoight::config()->getEnvironmentModel()::query()
+            ->where('project_id', $changed->project_id)
+            ->get()
+            ->filter($isProduction);
+
+        $history = FilamentVoight::config()->getEnvironmentVulnerabilityModel()::query()
+            ->where('vulnerability_id', $vulnerabilityId)
+            ->whereHas('environment', fn (Builder $environment): Builder => $environment->where('project_id', $changed->project_id))
+            ->get()
+            ->keyBy('environment_id');
+
+        $row = $history->get($changed->id);
+
+        if ($row === null) {
+            return $current;
+        }
+
+        if ($row->isOpen()) {
+            // Only a finding in production undoes "done".
+            if ($current !== BoardColumn::Done || ! $isProduction($changed)) {
+                return $current;
+            }
+
+            return $history->contains(fn (EnvironmentVulnerability $row): bool => ! $row->isOpen()) ? BoardColumn::InProgress : BoardColumn::ToDo;
+        }
+
+        $isBlockingDone = fn (Environment $environment): bool => $history->get($environment->id)?->isOpen()
+            ?? ! $this->tracker->isKnownClean($environment, $vulnerabilityId);
+
+        return $production->isNotEmpty() && ! $production->contains($isBlockingDone) ? BoardColumn::Done : BoardColumn::InProgress;
+    }
+
+    /**
+     * Locks the board, so two moves at once cannot end up with the same position.
+     */
+    private function lock(Board $board): Board
+    {
+        return $board->newQuery()->whereKey($board->getKey())->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * @param  Board  $board  Locked by the caller.
+     * @param  array{user_id?: int|string, is_automatic?: bool, audit_run_id?: string|null}  $movedBy
+     */
+    private function placeCard(Board $board, int $projectId, BoardColumn $column, int $index, array $movedBy): void
+    {
+        $previous = $board->projects()->findOrFail($projectId)->getRelationValue('pivot')->column;
+
+        $others = DB::table('voight_board_project')
+            ->where('board_id', $board->getKey())
+            ->where('column', $column->value)
+            ->where('project_id', '!=', $projectId);
+
+        $position = (clone $others)->orderBy('position')->offset(max(0, $index))->limit(1)->value('position');
+
+        if ($position === null) {
+            $last = $others->max('position');
+            $position = $last === null ? 0 : $last + 1;
+        } else {
+            $others->where('position', '>=', $position)->increment('position');
+        }
+
+        $board->projects()->updateExistingPivot($projectId, ['column' => $column, 'position' => $position]);
+
+        if ($previous !== $column->value) {
+            $board->cardMoves()->create([
+                'project_id' => $projectId,
+                'from_column' => $previous,
+                'to_column' => $column,
+                ...$movedBy,
+            ]);
+        }
     }
 }

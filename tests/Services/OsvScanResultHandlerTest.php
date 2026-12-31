@@ -1,12 +1,15 @@
 <?php
 
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Statikbe\FilamentVoight\Enums\AuditRunStatus;
 use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
 use Statikbe\FilamentVoight\Enums\NightlySweepStatus;
 use Statikbe\FilamentVoight\Enums\OsvScanStatus;
+use Statikbe\FilamentVoight\Events\VulnerabilityDiscovered;
 use Statikbe\FilamentVoight\Jobs\RecordNightlySweepJob;
 use Statikbe\FilamentVoight\Jobs\SendAuditAlertsJob;
 use Statikbe\FilamentVoight\Jobs\SubmitOsvScanJob;
@@ -17,6 +20,7 @@ use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\NightlySweep;
 use Statikbe\FilamentVoight\Models\OsvScan;
 use Statikbe\FilamentVoight\Models\Package;
+use Statikbe\FilamentVoight\Services\EnvironmentVulnerabilityTracker;
 use Statikbe\FilamentVoight\Services\OsvScanResultHandler;
 use Statikbe\FilamentVoight\Services\RecordEnvironmentAuditRunsService;
 use Statikbe\FilamentVoight\Support\ScanError;
@@ -161,9 +165,9 @@ it('failForGood only acts on a pending scan', function () {
 });
 
 it('rolls back a half-recorded locks scan and records only the failed run', function () {
-    app()->instance(RecordEnvironmentAuditRunsService::class, new class extends RecordEnvironmentAuditRunsService
+    app()->instance(RecordEnvironmentAuditRunsService::class, new class(app(EnvironmentVulnerabilityTracker::class)) extends RecordEnvironmentAuditRunsService
     {
-        public function record(Environment $environment, array $findingsMap, array $vulnerabilityModels, array $rawVulnerabilities, AuditRunTrigger $trigger): AuditRun
+        public function record(Environment $environment, array $findingsMap, array $vulnerabilityModels, array $rawVulnerabilities, AuditRunTrigger $trigger, ?CarbonInterface $scanStartedAt = null, array $skippedPackageKeys = []): AuditRun
         {
             parent::record($environment, $findingsMap, $vulnerabilityModels, $rawVulnerabilities, $trigger);
 
@@ -179,6 +183,24 @@ it('rolls back a half-recorded locks scan and records only the failed run', func
     expect(AuditRun::sole()->status)->toBe(AuditRunStatus::Failed)
         ->and(AuditRun::sole()->error_message)->toBe('Recording the scan result failed: db down')
         ->and($scan->refresh()->status)->toBe(OsvScanStatus::Failed);
+});
+
+it('records a locks scan once when a deadlock rolls back the first attempt', function () {
+    $this->freezeTime();
+    deadlockOnFirstRecording();
+    $discovered = 0;
+    Event::listen(VulnerabilityDiscovered::class, function () use (&$discovered): void {
+        $discovered++;
+    });
+    $scan = OsvScan::factory()->create(['input_path' => 'voight/scans/x/input.json']);
+
+    scanResultHandler()->handleTerminal($scan, $scan->scanner_scan_id, doneScanStatus(vulnerabilities: ['GHSA-1' => ['id' => 'GHSA-1']]));
+
+    expect(AuditRun::sole()->status)->toBe(AuditRunStatus::Completed)
+        ->and($scan->refresh()->status)->toBe(OsvScanStatus::Completed)
+        ->and($scan->input_path)->toBeNull()
+        ->and($scan->environment->scanned_at)->not->toBeNull()
+        ->and($discovered)->toBe(1);
 });
 
 it('truncates the recorded error message to 500 characters', function () {

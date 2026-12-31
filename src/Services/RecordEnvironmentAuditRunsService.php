@@ -2,6 +2,7 @@
 
 namespace Statikbe\FilamentVoight\Services;
 
+use Carbon\CarbonInterface;
 use DateTime;
 use Statikbe\FilamentVoight\Enums\AuditRunStatus;
 use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
@@ -9,6 +10,7 @@ use Statikbe\FilamentVoight\Enums\Severity;
 use Statikbe\FilamentVoight\Enums\VulnerabilitySource;
 use Statikbe\FilamentVoight\Events\VulnerabilityDiscovered;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
+use Statikbe\FilamentVoight\Jobs\MoveBoardCardsJob;
 use Statikbe\FilamentVoight\Jobs\RunTagRulesJob;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
@@ -17,9 +19,12 @@ use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Vulnerability;
 use Statikbe\FilamentVoight\Models\VulnerablePackageRange;
+use Statikbe\FilamentVoight\Support\CurrentAuditRuns;
 
 class RecordEnvironmentAuditRunsService
 {
+    public function __construct(private EnvironmentVulnerabilityTracker $tracker) {}
+
     /**
      * Upsert each vulnerability once, globally. The score prefers the numeric
      * CVSS from the finding's max_severity and falls back to the OSV
@@ -48,6 +53,8 @@ class RecordEnvironmentAuditRunsService
      * @param  array<string, array<int, array{vulnerability_id: string, max_severity: string|null}>>  $findingsMap  "type|name|version" => findings
      * @param  array<string, Vulnerability>  $vulnerabilityModels  vulnerability id => model
      * @param  array<string, array<string, mixed>>  $rawVulnerabilities  vulnerability id => raw OSV record
+     * @param  CarbonInterface|null  $scanStartedAt  When the scanned packages were read, well before the result arrives; null means now.
+     * @param  array<int, string>  $skippedPackageKeys  "type|name" of the packages the scanner could not check
      */
     public function record(
         Environment $environment,
@@ -55,6 +62,8 @@ class RecordEnvironmentAuditRunsService
         array $vulnerabilityModels,
         array $rawVulnerabilities,
         AuditRunTrigger $trigger,
+        ?CarbonInterface $scanStartedAt = null,
+        array $skippedPackageKeys = [],
     ): AuditRun {
         /** @var class-string<AuditRun> $auditRunModel */
         $auditRunModel = FilamentVoight::config()->getAuditRunModel();
@@ -71,6 +80,8 @@ class RecordEnvironmentAuditRunsService
             ->get()
             ->unique(fn (EnvironmentPackage $environmentPackage): string => $environmentPackage->package_id . '|' . $environmentPackage->version);
 
+        $skippedPackageIds = [];
+
         foreach ($installedVersions as $environmentPackage) {
             $package = $environmentPackage->package;
 
@@ -78,7 +89,12 @@ class RecordEnvironmentAuditRunsService
                 continue;
             }
 
-            $key = $package->type->value . '|' . $package->name . '|' . $environmentPackage->version;
+            $packageKey = $package->type->value . '|' . $package->name;
+            $key = $packageKey . '|' . $environmentPackage->version;
+
+            if (in_array($packageKey, $skippedPackageKeys, true)) {
+                $skippedPackageIds[] = $package->id;
+            }
 
             foreach ($findingsMap[$key] ?? [] as $finding) {
                 $vulnerability = $vulnerabilityModels[$finding['vulnerability_id']] ?? null;
@@ -97,6 +113,14 @@ class RecordEnvironmentAuditRunsService
 
         $auditRun->update(['status' => AuditRunStatus::Completed, 'completed_at' => now()]);
         $environment->update(['scanned_at' => now()]);
+
+        app(CurrentAuditRuns::class)->forget();
+
+        $changedVulnerabilityIds = $this->tracker->track($auditRun, $scanStartedAt ?? now(), $skippedPackageIds);
+
+        if ($changedVulnerabilityIds !== []) {
+            MoveBoardCardsJob::dispatch($environment->id, $changedVulnerabilityIds, $auditRun->id);
+        }
 
         RunTagRulesJob::dispatchIfRulesExist();
 

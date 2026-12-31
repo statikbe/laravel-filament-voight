@@ -1,6 +1,8 @@
 @php
     use Statikbe\FilamentVoight\Enums\BoardColumn;
     use Statikbe\FilamentVoight\Enums\VoightIcon;
+    use Statikbe\FilamentVoight\Resources\AuditRunResource;
+    use Statikbe\FilamentVoight\Resources\Components\TagOptions;
     use Statikbe\FilamentVoight\Resources\ProjectResource;
 
     /** @var \Illuminate\Support\Collection<string, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\Project>> $cards */
@@ -8,6 +10,7 @@
     /** @var list<int|string>|null $affectedInstallIds */
     /** @var bool $canMove */
     /** @var bool $showsPackageNames */
+    /** @var \Illuminate\Support\Collection<int, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\BoardCardMove>> $moves */
 @endphp
 <x-filament-panels::page>
     @php $total = $cards->sum(fn ($columnCards): int => $columnCards->count()); @endphp
@@ -153,6 +156,36 @@
                                         @endif
                                         {{ voightTrans('models.board.transitive') }}
                                     </p>
+                                @endif
+
+                                @if ($project->tags->isNotEmpty())
+                                    <ul class="mt-2 flex flex-wrap gap-1">
+                                        @foreach (TagOptions::labels($project) as $tagLabel)
+                                            <li><x-filament::badge color="gray" size="xs">{{ $tagLabel }}</x-filament::badge></li>
+                                        @endforeach
+                                    </ul>
+                                @endif
+
+                                @if ($moves->has($project->id))
+                                    {{-- Open or closed is up to the browser, so a refresh must not reset it. --}}
+                                    <details wire:ignore.self class="mt-2 text-gray-500 dark:text-gray-400">
+                                        <summary class="cursor-pointer">{{ voightTrans('models.board.history.label') }}</summary>
+                                        <ol class="mt-1 space-y-1">
+                                            @foreach ($moves->get($project->id)->take(5) as $move)
+                                                <li>
+                                                    {{ voightTrans('models.board.history.move', ['from' => $move->from_column->label(), 'to' => $move->to_column->label()]) }}
+                                                    ·
+                                                    @if ($move->is_automatic && $move->audit_run_id !== null && AuditRunResource::canViewAny())
+                                                        <a class="underline" href="{{ AuditRunResource::getUrl('view', ['record' => $move->audit_run_id]) }}">{{ $move->actorName() }}</a>
+                                                    @else
+                                                        {{ $move->actorName() }}
+                                                    @endif
+                                                    ·
+                                                    <time datetime="{{ $move->created_at?->toIso8601String() }}">{{ $move->created_at?->format('Y-m-d H:i') }}</time>
+                                                </li>
+                                            @endforeach
+                                        </ol>
+                                    </details>
                                 @endif
                             </div>
                         </article>

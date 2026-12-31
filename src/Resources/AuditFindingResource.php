@@ -52,7 +52,7 @@ class AuditFindingResource extends Resource
             ->join('voight_audit_runs', 'voight_audit_runs.environment_id', '=', 'voight_environments.id')
             ->whereColumn('voight_audit_runs.id', 'voight_audit_findings.audit_run_id');
 
-        return AuditFindingTableSchema::configure($table, latestCompletedOnly: true)
+        return AuditFindingTableSchema::configure($table)
             ->recordActions([ViewFindingVulnerabilityAction::make()])
             ->groups([
                 Group::make('vulnerability_id')

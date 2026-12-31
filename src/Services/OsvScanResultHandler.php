@@ -119,18 +119,21 @@ class OsvScanResultHandler
     {
         // One transaction: a failure halfway leaves no Running audit run behind.
         $auditRun = DB::transaction(function () use ($scan, $result): ?AuditRun {
+            // A retry after a deadlock must not see the attributes the rolled back attempt set.
+            $scan->refresh();
+
             $environment = $scan->environment;
             $auditRun = null;
 
             if ($environment) {
                 $models = $this->recorder->upsertVulnerabilities($result->vulnerabilities, $result->maxSeverityById());
-                $auditRun = $this->recorder->record($environment, $result->findingsByPackageKey(), $models, $result->vulnerabilities, $scan->trigger);
+                $auditRun = $this->recorder->record($environment, $result->findingsByPackageKey(), $models, $result->vulnerabilities, $scan->trigger, $scan->created_at, $result->skippedPackageKeys());
             }
 
             $this->finish($scan, OsvScanStatus::Completed);
 
             return $auditRun;
-        });
+        }, attempts: 3);
 
         if ($auditRun) {
             SendAuditAlertsJob::dispatch($auditRun);

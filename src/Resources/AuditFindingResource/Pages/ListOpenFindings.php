@@ -31,7 +31,7 @@ class ListOpenFindings extends ListRecords
         $latestOnlyState = $this->tableFilters['latest_only'] ?? null;
         $isLatestOnly = $latestOnlyState === null || ($latestOnlyState['value'] ?? false);
 
-        return $isLatestOnly ? AuditFinding::constrainToLatestCompleted($query) : $query;
+        return $isLatestOnly ? AuditFinding::constrainToCurrent($query) : $query;
     }
 
     /**

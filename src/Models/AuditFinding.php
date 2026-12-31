@@ -8,8 +8,8 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Models\Concerns\HasVersionKeys;
+use Statikbe\FilamentVoight\Support\CurrentAuditRuns;
 
 /**
  * @property string $id
@@ -41,28 +41,14 @@ class AuditFinding extends Model
     }
 
     /**
-     * Restricts findings to those of an environment's latest audit run.
+     * Restricts findings to those of an environment's latest completed audit run.
      *
      * @param  Builder<AuditFinding>  $query
      * @return Builder<AuditFinding>
      */
     public static function constrainToCurrent(Builder $query): Builder
     {
-        // Once per request (flushed between Octane requests and tests): the correlated subquery is slow on shared hosting.
-        $runIds = once(fn (): array => FilamentVoight::config()->getAuditRunModel()::latestIdsPerEnvironment()->pluck('id')->all());
-
-        return $query->whereIn('audit_run_id', $runIds);
-    }
-
-    /**
-     * Restricts findings to those of an environment's latest completed audit run.
-     *
-     * @param  Builder<AuditFinding>  $query
-     * @return Builder<AuditFinding>
-     */
-    public static function constrainToLatestCompleted(Builder $query): Builder
-    {
-        return $query->whereIn('audit_run_id', FilamentVoight::config()->getAuditRunModel()::latestCompletedIdsPerEnvironment());
+        return $query->whereIn('audit_run_id', app(CurrentAuditRuns::class)->ids());
     }
 
     /**

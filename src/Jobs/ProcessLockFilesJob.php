@@ -181,6 +181,12 @@ class ProcessLockFilesJob implements ShouldQueue
                 continue;
             }
 
+            if ($parsed === [] && $this->isUnreadable($filename, $content)) {
+                $this->warnUnsupported(SyncWarning::LockfileUnreadable, $path);
+
+                continue;
+            }
+
             Log::debug('[Voight] Parsed lockfile', [
                 'sync' => $this->sync->id,
                 'file' => $filename,
@@ -191,6 +197,18 @@ class ProcessLockFilesJob implements ShouldQueue
         }
 
         return $parsedLockfiles;
+    }
+
+    /**
+     * Some parsers read a corrupt file as "nothing installed", which would look like every package was removed.
+     */
+    private function isUnreadable(string $filename, string $content): bool
+    {
+        return match ($filename) {
+            'composer.lock', 'package-lock.json' => ! isset(json_decode($content, true)['packages']),
+            'yarn.lock' => preg_match('/^(# yarn lockfile v1|__metadata:)/m', $content) !== 1,
+            default => false,
+        };
     }
 
     /**

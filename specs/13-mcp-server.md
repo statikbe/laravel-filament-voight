@@ -212,7 +212,7 @@ src/Services/ProjectOnboardingService.php  create project, issue token
 src/Pages/McpAccess.php          first standalone panel page; registered in FilamentVoightPlugin
 ```
 
-- **"Current findings"** = findings of `AuditRun::latestIdsPerEnvironment()`,
+- **"Current findings"** = findings of `AuditRun::latestCompletedIdsPerEnvironment()`,
   exactly what the widgets use.
 - **Severity** = `Severity::fromScore($vulnerability->vulnerability_score)`;
   `min_severity` filters on the score thresholds of that method.

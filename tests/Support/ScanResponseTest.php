@@ -23,7 +23,8 @@ it('parses the unified response', function () use ($payload) {
     $r = ScanResponse::fromArray($payload);
     expect($r->findings)->toHaveCount(2)
         ->and($r->vulnerabilities)->toHaveKey('GHSA-35jh-r3h4-6jhm')
-        ->and($r->skippedPackages)->toHaveCount(1);
+        ->and($r->skippedPackages)->toHaveCount(1)
+        ->and($r->skippedPackageKeys())->toBe(['composer|league/commonmark']);
 });
 
 it('indexes findings by composer/npm package key', function () use ($payload) {

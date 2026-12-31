@@ -33,7 +33,7 @@ class ActiveFindingsWidget extends TableWidget
         return $table
             ->query(
                 $auditFindingModel::query()
-                    ->whereIn('audit_run_id', $auditRunModel::latestIdsPerEnvironment())
+                    ->whereIn('audit_run_id', $auditRunModel::latestCompletedIdsPerEnvironment())
                     ->with(['vulnerability', 'package', 'auditRun.environment.project'])
                     ->join('voight_vulnerabilities', 'voight_audit_findings.vulnerability_id', '=', 'voight_vulnerabilities.id')
                     ->orderByDesc('voight_vulnerabilities.vulnerability_score')

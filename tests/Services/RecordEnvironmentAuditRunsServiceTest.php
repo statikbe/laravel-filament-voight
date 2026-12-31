@@ -16,26 +16,6 @@ use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\VulnerablePackageRange;
 use Statikbe\FilamentVoight\Services\RecordEnvironmentAuditRunsService;
 
-/**
- * @return array<string, mixed>
- */
-function rawVuln(string $id, string $pkgName, string $fixed): array
-{
-    return [
-        'id' => $id,
-        'aliases' => ['CVE-x'],
-        'summary' => 'summary of ' . $id,
-        'details' => 'details',
-        'published' => '2021-02-15T16:13:26Z',
-        'modified' => '2024-03-15T09:12:01Z',
-        'database_specific' => ['severity' => 'HIGH'],
-        'affected' => [[
-            'package' => ['name' => $pkgName, 'ecosystem' => 'Packagist'],
-            'ranges' => [['type' => 'ECOSYSTEM', 'events' => [['introduced' => '0'], ['fixed' => $fixed]]]],
-        ]],
-    ];
-}
-
 it('maps a finding to exactly the environments carrying that version', function () {
     $laravel = Package::factory()->composer()->create(['name' => 'laravel/framework']);
     $vulnerable = Environment::factory()->create();   // v10.9.0 -> affected

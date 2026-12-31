@@ -40,7 +40,7 @@ class VoightServer extends Server
         lockfiles, with the dependency graph between them. Audit runs scan an environment's packages against
         OSV and record findings: a vulnerability affecting an installed package version.
 
-        "Current findings" are the findings of each environment's latest audit run; older runs are history.
+        "Current findings" are the findings of each environment's latest completed audit run; older runs are history.
         Severity follows the CVSS score: critical ≥ 9.0, high ≥ 7.0, medium ≥ 4.0, low ≥ 0.1.
 
         Start with `list_projects` or `get_statistics`; drill down with `get_project_vulnerabilities` and

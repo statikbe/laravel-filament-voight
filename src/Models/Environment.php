@@ -95,6 +95,14 @@ class Environment extends Model
     }
 
     /**
+     * @return HasMany<EnvironmentVulnerability, $this>
+     */
+    public function environmentVulnerabilities(): HasMany
+    {
+        return $this->hasMany(EnvironmentVulnerability::class);
+    }
+
+    /**
      * The most recent sync that completed or failed; one still in progress is ignored.
      *
      * @return HasOne<DependencySync, $this>

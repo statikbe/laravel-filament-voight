@@ -11,11 +11,13 @@ use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\BoardCardMove;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\DependencySync;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\EnvironmentSystemDetail;
+use Statikbe\FilamentVoight\Models\EnvironmentVulnerability;
 use Statikbe\FilamentVoight\Models\NightlySweep;
 use Statikbe\FilamentVoight\Models\OsvScan;
 use Statikbe\FilamentVoight\Models\Package;
@@ -378,6 +380,22 @@ class FilamentVoightConfig
     }
 
     /**
+     * @return class-string<BoardCardMove>
+     */
+    public function getBoardCardMoveModel(): string
+    {
+        return $this->packageConfig('models.board_card_move', BoardCardMove::class);
+    }
+
+    /**
+     * @return class-string<EnvironmentVulnerability>
+     */
+    public function getEnvironmentVulnerabilityModel(): string
+    {
+        return $this->packageConfig('models.environment_vulnerability', EnvironmentVulnerability::class);
+    }
+
+    /**
      * @return class-string<Tag>
      */
     public function getTagModel(): string
@@ -477,6 +495,8 @@ class FilamentVoightConfig
             'voight-tag' => Tag::class,
             'voight-tag-rule' => TagRule::class,
             'voight-board' => Board::class,
+            'voight-board-card-move' => BoardCardMove::class,
+            'voight-environment-vulnerability' => EnvironmentVulnerability::class,
         ]);
     }
 

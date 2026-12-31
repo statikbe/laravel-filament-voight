@@ -227,6 +227,22 @@ it('warns about a lockfile missing on disk', function () {
         ]);
 });
 
+it('warns about a lockfile that cannot be read instead of reading it as empty', function (string $file, string $content, bool $isReadable) {
+    $sync = syncLockfiles(["p/production/{$file}" => $content]);
+
+    expect($sync->status)->toBe(DependencySyncStatus::Completed)
+        ->and($sync->package_count)->toBe(0)
+        ->and($sync->warnings)->toBe($isReadable ? null : [
+            ['code' => SyncWarning::LockfileUnreadable->value, 'context' => ['file' => $file]],
+        ]);
+})->with([
+    'corrupt composer.lock' => ['composer.lock', '{"packages": [', false],
+    'corrupt package-lock.json' => ['package-lock.json', '<html>', false],
+    'corrupt yarn.lock' => ['yarn.lock', '<html>', false],
+    'empty composer.lock' => ['composer.lock', '{"packages": []}', true],
+    'empty yarn.lock' => ['yarn.lock', "# yarn lockfile v1\n", true],
+]);
+
 it('warns about an npm lockfile v1', function () {
     $sync = syncLockfiles([
         'p/production/package-lock.json' => json_encode(['lockfileVersion' => 1, 'dependencies' => []]),

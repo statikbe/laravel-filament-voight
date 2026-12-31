@@ -54,8 +54,8 @@ Two named constructors:
 - **`fromAuditRun(AuditRun $run, float $threshold)`** — findings from a single
   completed run whose vulnerability score `>= $threshold`. Used by immediate alerts.
 - **`fromProjectOutstanding(Project $project, float $threshold)`** — the
-  project's *current* outstanding findings: the latest run per environment
-  (`AuditRun::latestIdsPerEnvironment()`), score-filtered. Used by digests.
+  project's *current* outstanding findings: the latest completed run per environment
+  (`AuditRun::latestCompletedIdsPerEnvironment()`), score-filtered. Used by digests.
 
 Severity is always bucketed through the `Vulnerability::severity` accessor
 (`Severity::fromScore()`) — the single source of truth. Scores are `decimal:1`
@@ -203,8 +203,8 @@ nightly scan is that list complete: a deploy scan knows one environment.
 
 1. A scan writes a new vulnerability with `alerted_at = null`: it is waiting.
    `RecordEnvironmentAuditRunsService::upsertVulnerability()` also fires
-   `VulnerabilityDiscovered` then. The package does not listen to it; it is a
-   hook for the host.
+   `VulnerabilityDiscovered`, once its transaction has committed. The package
+   does not listen to it; it is a hook for the host.
 2. `RecordNightlySweepJob` fires `NightlyScanCompleted` (with the sweep) once
    its transaction has committed. It does not fire for a failed sweep or for a
    duplicate run of the job.

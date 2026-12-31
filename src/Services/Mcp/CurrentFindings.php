@@ -10,7 +10,7 @@ use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Mcp\McpAccess;
 
 /**
- * "Current findings": the findings of each environment's latest audit run, exactly what the
+ * "Current findings": the findings of each environment's latest completed audit run, exactly what the
  * widgets show, limited to the projects the caller may see. Aliases: f (finding), r (run),
  * e (environment), p (project), v (vulnerability), pk (package).
  */
@@ -29,7 +29,7 @@ final class CurrentFindings
             ->join('voight_projects as p', 'p.id', '=', 'e.project_id')
             ->join('voight_vulnerabilities as v', 'v.id', '=', 'f.vulnerability_id')
             ->join('voight_packages as pk', 'pk.id', '=', 'f.package_id')
-            ->whereIn('f.audit_run_id', $auditRunModel::latestIdsPerEnvironment());
+            ->whereIn('f.audit_run_id', $auditRunModel::latestCompletedIdsPerEnvironment());
 
         if (! $access->seesEverything) {
             $query->whereIn('p.id', $access->visibleProjects()->select('voight_projects.id'));

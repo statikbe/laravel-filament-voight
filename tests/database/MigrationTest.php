@@ -23,6 +23,8 @@ it('creates all voight tables', function () {
         'voight_alert_recipients',
         'voight_alert_notification_logs',
         'voight_environment_system_details',
+        'voight_environment_vulnerabilities',
+        'voight_board_card_moves',
     ];
 
     foreach ($tables as $table) {

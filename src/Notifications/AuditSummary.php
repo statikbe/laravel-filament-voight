@@ -77,7 +77,7 @@ final readonly class AuditSummary
     public static function fromProjectOutstanding(Project $project, float $severityThreshold, ?array $packageTypes = null): self
     {
         $findings = $project->findings()
-            ->whereIn('voight_audit_findings.audit_run_id', AuditRun::latestIdsPerEnvironment())
+            ->whereIn('voight_audit_findings.audit_run_id', AuditRun::latestCompletedIdsPerEnvironment())
             ->whereHas('vulnerability', fn (Builder $query): Builder => $query->where('vulnerability_score', '>=', $severityThreshold))
             ->when($packageTypes !== null, fn (Builder $query): Builder => $query->whereHas('package', fn (Builder $query): Builder => $query->whereIn('type', $packageTypes)))
             ->with(['vulnerability', 'package', 'auditRun.environment'])
@@ -89,7 +89,7 @@ final readonly class AuditSummary
             ->values()
             ->all();
 
-        // A digest summarises the latest run of every environment, so there is no
+        // A digest summarises the latest completed run of every environment, so there is no
         // single run it could honestly link to.
         return self::build(
             $project,

@@ -115,7 +115,7 @@ class ViewProject extends ViewRecord implements HasTable
     }
 
     /**
-     * Distinct open vulnerabilities per severity of the environment's latest audit run.
+     * Distinct open vulnerabilities per severity of the environment's latest completed audit run.
      *
      * @return array<string, int>
      */

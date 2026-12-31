@@ -2,19 +2,24 @@
 
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Enums\Severity;
+use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Project;
+use Statikbe\FilamentVoight\Models\Tag;
+use Statikbe\FilamentVoight\Models\TagType;
 use Statikbe\FilamentVoight\Models\Vulnerability;
 use Statikbe\FilamentVoight\Models\VulnerablePackageRange;
+use Statikbe\FilamentVoight\Resources\AuditRunResource;
 use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ListBoards;
 use Statikbe\FilamentVoight\Resources\BoardResource\Pages\ViewBoard;
@@ -310,6 +315,13 @@ it('renders with the same number of queries for more cards', function () {
             ->for($package)
             ->create());
         $board = app(BoardService::class)->create($this->owner, 'Board', $projects->modelKeys(), [], $criteria);
+        $tag = Tag::factory()->create();
+
+        foreach ($projects as $project) {
+            $project->attachTag($tag);
+            app(BoardService::class)->moveCard($board, $project->id, BoardColumn::Done, 0, $this->owner);
+        }
+
         DB::flushQueryLog();
         DB::enableQueryLog();
         boardPage($board)->assertOk();
@@ -317,5 +329,36 @@ it('renders with the same number of queries for more cards', function () {
         return count(DB::getQueryLog());
     };
 
+    // The first page also loads the tag type names, which stay cached in the process.
+    $countQueries(1);
+
     expect($countQueries(8))->toBe($countQueries(2));
+});
+
+it('records who moved a card to another column and shows it on the card', function () {
+    $page = boardPage($this->board)
+        ->call('moveCard', $this->projects[0]->id, BoardColumn::ToDo->value, 2)
+        ->assertDontSee(voightTrans('models.board.history.label'))
+        ->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)
+        ->assertSee(voightTrans('models.board.history.label'))
+        ->assertSee(Filament::getUserName($this->owner));
+
+    $move = $this->board->cardMoves()->sole();
+    expect($move->from_column)->toBe(BoardColumn::ToDo)
+        ->and($move->to_column)->toBe(BoardColumn::Done)
+        ->and($move->is_automatic)->toBeFalse()
+        ->and($move->user_id)->toBe($this->owner->id);
+
+    $auditRun = AuditRun::factory()->create();
+    $move->update(['user_id' => null, 'is_automatic' => true, 'audit_run_id' => $auditRun->id]);
+
+    $page->call('$refresh')->assertSeeHtml(AuditRunResource::getUrl('view', ['record' => $auditRun]));
+});
+
+it('shows the tags of the project on its card', function () {
+    $type = TagType::factory()->create(['name' => 'Security level']);
+    $tag = Tag::factory()->create(['type' => $type->key, 'name' => 'High']);
+    $this->projects[0]->attachTag($tag);
+
+    boardPage($this->board)->assertSee('Security level: High');
 });

@@ -1,10 +1,14 @@
 <?php
 
+use Carbon\CarbonInterface;
+use Illuminate\Database\DatabaseTransactionsManager;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Laravel\Mcp\Server\Testing\TestResponse;
+use Statikbe\FilamentVoight\Enums\AuditRunTrigger;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Environment;
@@ -12,6 +16,8 @@ use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
 use Statikbe\FilamentVoight\Models\Team;
 use Statikbe\FilamentVoight\Models\Vulnerability;
+use Statikbe\FilamentVoight\Services\EnvironmentVulnerabilityTracker;
+use Statikbe\FilamentVoight\Services\RecordEnvironmentAuditRunsService;
 use Statikbe\FilamentVoight\Tests\Support\Passport\FakePassportAccessToken;
 use Statikbe\FilamentVoight\Tests\Support\User;
 use Statikbe\FilamentVoight\Tests\TestCase;
@@ -35,6 +41,26 @@ function lockfileFixture(string $path): string
 function queryBuilderRule(string $type, string $operator, array $settings = []): array
 {
     return [(string) Str::uuid() => ['type' => $type, 'data' => ['operator' => $operator, 'settings' => $settings]]];
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function rawVuln(string $id, string $pkgName, string $fixed): array
+{
+    return [
+        'id' => $id,
+        'aliases' => ['CVE-x'],
+        'summary' => 'summary of ' . $id,
+        'details' => 'details',
+        'published' => '2021-02-15T16:13:26Z',
+        'modified' => '2024-03-15T09:12:01Z',
+        'database_specific' => ['severity' => 'HIGH'],
+        'affected' => [[
+            'package' => ['name' => $pkgName, 'ecosystem' => 'Packagist'],
+            'ranges' => [['type' => 'ECOSYSTEM', 'events' => [['introduced' => '0'], ['fixed' => $fixed]]]],
+        ]],
+    ];
 }
 
 /**
@@ -203,4 +229,33 @@ function icoIcon(): string
     $png = pngIcon();
 
     return pack('vvv', 0, 1, 1) . pack('CCCCvvVV', 1, 1, 0, 0, 1, 32, strlen($png), 22) . $png;
+}
+
+/**
+ * Lets the first recording of a run end in a deadlock. Laravel only retries the outermost transaction, so
+ * this leaves the transaction around the test; RefreshDatabase then migrates again for the next test.
+ */
+function deadlockOnFirstRecording(): void
+{
+    DB::rollBack();
+    app()->instance('db.transactions', new DatabaseTransactionsManager);
+    DB::connection()->setTransactionManager(app('db.transactions'));
+
+    app()->instance(RecordEnvironmentAuditRunsService::class, new class(app(EnvironmentVulnerabilityTracker::class)) extends RecordEnvironmentAuditRunsService
+    {
+        private bool $hasFailed = false;
+
+        public function record(Environment $environment, array $findingsMap, array $vulnerabilityModels, array $rawVulnerabilities, AuditRunTrigger $trigger, ?CarbonInterface $scanStartedAt = null, array $skippedPackageKeys = []): AuditRun
+        {
+            $auditRun = parent::record($environment, $findingsMap, $vulnerabilityModels, $rawVulnerabilities, $trigger, $scanStartedAt, $skippedPackageKeys);
+
+            if (! $this->hasFailed) {
+                $this->hasFailed = true;
+
+                throw new PDOException('Deadlock found when trying to get lock');
+            }
+
+            return $auditRun;
+        }
+    });
 }

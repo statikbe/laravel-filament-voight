@@ -21,7 +21,7 @@ class GetProjectVulnerabilitiesTool extends VoightTool
     protected string $title = 'Get project vulnerabilities';
 
     protected string $description = <<<'MARKDOWN'
-        The current findings of a project (from each environment's latest audit), grouped by vulnerability,
+        The current findings of a project (from each environment's latest completed audit), grouped by vulnerability,
         worst first. Per affected package: installed and fixed version, whether it is a direct dependency
         (`is_direct`) or only a dev dependency (`is_dev`), and the environments it is installed in.
         For which direct dependency to bump, use `get_upgrade_plan`.

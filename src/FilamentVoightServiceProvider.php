@@ -21,6 +21,7 @@ use Statikbe\FilamentVoight\FilamentVoight as FilamentVoightManager;
 use Statikbe\FilamentVoight\Listeners\QueueVulnerabilityAlerts;
 use Statikbe\FilamentVoight\Mcp\VoightLocalServer;
 use Statikbe\FilamentVoight\Mcp\VoightServer;
+use Statikbe\FilamentVoight\Support\CurrentAuditRuns;
 
 class FilamentVoightServiceProvider extends PackageServiceProvider
 {
@@ -63,6 +64,8 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
     {
         // A singleton, so the MCP visibility hooks registered by the host survive.
         $this->app->singleton(FilamentVoightManager::class);
+
+        $this->app->scoped(CurrentAuditRuns::class);
 
         // Registered before app providers run, so a host's own FilamentIcon::register() always wins over config.
         FilamentIcon::register($this->getIcons());
@@ -242,6 +245,8 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
             'create_voight_boards_table',
             'create_voight_board_project_table',
             'create_voight_board_user_table',
+            'create_voight_environment_vulnerabilities_table',
+            'create_voight_board_card_moves_table',
         ];
     }
 }

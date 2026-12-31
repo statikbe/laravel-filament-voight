@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Carbon;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
@@ -76,6 +77,16 @@ class Board extends Model
     {
         return $this->belongsToMany(FilamentVoight::config()->getProjectModel(), 'voight_board_project', 'board_id', 'project_id')
             ->withPivot('column', 'position');
+    }
+
+    /**
+     * The history of the cards, newest first.
+     *
+     * @return HasMany<BoardCardMove, $this>
+     */
+    public function cardMoves(): HasMany
+    {
+        return $this->hasMany(FilamentVoight::config()->getBoardCardMoveModel(), 'board_id')->latest()->latest('id');
     }
 
     public function isOwnedBy(?Authenticatable $user): bool

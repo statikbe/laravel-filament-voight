@@ -46,6 +46,7 @@ class RecordNightlySweepJob implements ShouldQueue
         $findingsMap = [];
         $vulnerabilities = [];
         $maxSeverityById = [];
+        $skippedPackageKeys = [];
 
         // Fetch everything before writing anything: a missing batch must not
         // leave half the environments recorded.
@@ -59,6 +60,7 @@ class RecordNightlySweepJob implements ShouldQueue
             $findingsMap = $this->mergeFindings($findingsMap, $status->result->findingsByPackageKey());
             $vulnerabilities += $status->result->vulnerabilities;
             $maxSeverityById = $this->mergeMaxSeverity($maxSeverityById, $status->result->maxSeverityById());
+            $skippedPackageKeys = [...$skippedPackageKeys, ...$status->result->skippedPackageKeys()];
         }
 
         /** @var class-string<Environment> $environmentModel */
@@ -67,7 +69,7 @@ class RecordNightlySweepJob implements ShouldQueue
         /** @var class-string<NightlySweep> $sweepModel */
         $sweepModel = FilamentVoight::config()->getNightlySweepModel();
 
-        $recorded = DB::transaction(function () use ($recorder, $environmentModel, $sweepModel, $findingsMap, $vulnerabilities, $maxSeverityById): bool {
+        $recorded = DB::transaction(function () use ($recorder, $environmentModel, $sweepModel, $findingsMap, $vulnerabilities, $maxSeverityById, $skippedPackageKeys): bool {
             // A duplicate run (retry_after expiring while this one still runs) must not record twice.
             $sweep = $sweepModel::query()->whereKey($this->sweep->id)->lockForUpdate()->first();
 
@@ -78,13 +80,13 @@ class RecordNightlySweepJob implements ShouldQueue
             $models = $recorder->upsertVulnerabilities($vulnerabilities, $maxSeverityById);
 
             foreach ($environmentModel::query()->whereKey($this->sweep->environment_ids)->get() as $environment) {
-                $recorder->record($environment, $findingsMap, $models, $vulnerabilities, AuditRunTrigger::Nightly);
+                $recorder->record($environment, $findingsMap, $models, $vulnerabilities, AuditRunTrigger::Nightly, $sweep->started_at, $skippedPackageKeys);
             }
 
             $sweep->update(['status' => NightlySweepStatus::Completed, 'completed_at' => now()]);
 
             return true;
-        });
+        }, attempts: 3);
 
         if ($recorded) {
             NightlyScanCompleted::dispatch($this->sweep->refresh());

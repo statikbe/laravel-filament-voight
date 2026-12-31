@@ -4,6 +4,13 @@ All notable changes to `laravel-filament-voight` will be documented in this file
 
 ## Unreleased
 
+### Added 2026-12-31
+- Upgrade boards made from a vulnerability move their cards after a scan: to *Done* when every production environment is fixed, to *In progress* when only a part is fixed, and out of *Done* when the vulnerability comes back in production. Voight now keeps, per environment, when a vulnerability was first seen, last seen and fixed. It counts as fixed only after a newer lock file that was read in full. Cards show their history and the tags of the project. Publish and run the new `create_voight_environment_vulnerabilities_table` and `create_voight_board_card_moves_table` migrations, add the new models to a published `morph_map`, rebuild the panel theme and restart the queue workers.
+
+### Fixed 2026-12-31
+- A failed or running audit run no longer hides the findings of the last completed run (open findings, widgets, package page, boards, audit summaries, MCP). Queue workers no longer reuse the current audit runs of an earlier job.
+- A corrupt `composer.lock`, `package-lock.json` or `yarn.lock` now gives a warning on the sync instead of reading as an empty lock file.
+
 ### Added 2026-12-30
 - Upgrade boards: create a kanban board from the filtered installations of a package or from selected projects, share it with panel users, and move each project from *To do* to *Done*. Cards show the installed versions and whether the project is still affected. Boards can be archived (read-only) and restored; only the owner and the members can open one. Publish and run the new `create_voight_boards_table`, `create_voight_board_project_table` and `create_voight_board_user_table` migrations, and rebuild the panel theme.
 

@@ -128,6 +128,8 @@ class RunNightlyOsvScanJob implements ShouldQueue
 
         /** @var class-string<EnvironmentPackage> $environmentPackageModel */
         $environmentPackageModel = FilamentVoight::config()->getEnvironmentPackageModel();
+        // Before the snapshot, so a lock file processed meanwhile counts as not scanned.
+        $startedAt = now();
         $packages = $environmentPackageModel::distinctPackageSetForEnvironments($environments);
 
         if ($packages->isEmpty()) {
@@ -138,11 +140,11 @@ class RunNightlyOsvScanJob implements ShouldQueue
         $sweepModel = FilamentVoight::config()->getNightlySweepModel();
         $batchSize = FilamentVoight::config()->getScannerBatchSize();
 
-        DB::transaction(function () use ($environments, $packages, $sweepModel, $batchSize, $submitter): void {
+        DB::transaction(function () use ($environments, $packages, $sweepModel, $batchSize, $submitter, $startedAt): void {
             $sweep = $sweepModel::create([
                 'status' => NightlySweepStatus::Scanning,
                 'environment_ids' => $environments->pluck('id')->values()->all(),
-                'started_at' => now(),
+                'started_at' => $startedAt,
             ]);
 
             foreach ($packages->chunk($batchSize) as $chunk) {

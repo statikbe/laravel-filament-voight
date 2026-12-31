@@ -66,7 +66,7 @@ class ViewBoard extends Page
 
         abort_if($target === null, 422);
 
-        if (! app(BoardService::class)->moveCard($this->getRecord(), $projectId, $target, $index)) {
+        if (! app(BoardService::class)->moveCard($this->getRecord(), $projectId, $target, $index, auth()->user())) {
             $this->getRecord()->refresh();
 
             Notification::make()
@@ -123,6 +123,7 @@ class ViewBoard extends Page
             'affectedProjectIds' => $this->getRecord()->affectedProjectIds(),
             'affectedInstallIds' => $this->getRecord()->affectedInstallIds(),
             'canMove' => ! $this->getRecord()->isArchived() && $this->getRecord()->canMoveCards(auth()->user()),
+            'moves' => $this->getRecord()->cardMoves()->with('user')->get()->groupBy('project_id'),
             'showsPackageNames' => count($this->getRecord()->packageIds()) > 1,
         ];
     }
@@ -140,6 +141,7 @@ class ViewBoard extends Page
             ->with([
                 'customer',
                 'team',
+                'tags',
                 'environments' => fn (HasMany $environments) => $environments
                     ->whereHas('environmentPackages', fn ($installed) => $installed->whereIn('package_id', $packageIds))
                     ->orderBy('name'),
