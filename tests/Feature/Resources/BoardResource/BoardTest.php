@@ -2,6 +2,7 @@
 
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Actions\Testing\TestAction;
 use Filament\Facades\Filament;
 use Filament\Forms\Components\Repeater;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -12,6 +13,7 @@ use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Enums\Severity;
 use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\BoardCardComment;
 use Statikbe\FilamentVoight\Models\Environment;
 use Statikbe\FilamentVoight\Models\EnvironmentPackage;
 use Statikbe\FilamentVoight\Models\Package;
@@ -312,6 +314,64 @@ it('shows no badge without criteria', function () {
         ->assertDontSee(voightTrans('models.board.status.fixed'));
 });
 
+function commentsOn(Project $project): TestAction
+{
+    return TestAction::make('comments')->arguments(['project' => $project->id]);
+}
+
+it('lets the owner and the members comment, and everyone read', function () {
+    $this->actingAs($this->member);
+
+    boardPage($this->board)
+        ->callAction(commentsOn($this->projects[0]), ['body' => "First line\n<b>second</b>"])
+        ->assertHasNoFormErrors()
+        ->assertSee(voightTrans('models.board.comments.button', ['project' => 'A', 'count' => 1]));
+
+    expect($this->board->cardComments()->sole())
+        ->user_id->toBe($this->member->id)
+        ->project_id->toBe($this->projects[0]->id);
+
+    $this->actingAs($this->outsider);
+
+    boardPage($this->board)
+        ->mountAction(commentsOn($this->projects[0]))
+        ->assertMountedActionModalSee(Filament::getUserName($this->member))
+        ->assertMountedActionModalSeeHtml("First line\n&lt;b&gt;second&lt;/b&gt;");
+});
+
+it('refuses a comment from an outsider and on an archived board', function () {
+    $this->actingAs($this->outsider);
+
+    boardPage($this->board)->callAction(commentsOn($this->projects[0]))->assertForbidden();
+
+    $this->board->update(['archived_at' => now()]);
+    $this->actingAs($this->owner);
+
+    boardPage($this->board)->callAction(commentsOn($this->projects[0]))->assertForbidden();
+
+    expect($this->board->cardComments()->count())->toBe(0);
+});
+
+it('validates the comment', function (string $body, string $rule) {
+    boardPage($this->board)
+        ->callAction(commentsOn($this->projects[0]), ['body' => $body])
+        ->assertHasFormErrors(['body' => $rule]);
+
+    expect($this->board->cardComments()->count())->toBe(0);
+})->with([
+    'blank' => ['   ', 'required'],
+    'too long' => [str_repeat('a', 2001), 'max'],
+]);
+
+it('refuses a project that is not a card of the board', function () {
+    $other = Project::factory()->create();
+
+    expect(fn () => boardPage($this->board)->callAction(commentsOn($other), ['body' => 'Nope']))
+        ->toThrow(ModelNotFoundException::class);
+
+    expect($this->board->cardComments()->count())->toBe(0);
+});
+
 it('renders with the same number of queries for more cards', function () {
     $package = Package::factory()->create();
     $criteria = ['package_id' => [$package->id], 'severities' => [], 'min_operator' => '>', 'min_version' => null, 'max_operator' => '<', 'max_version' => null];
@@ -327,6 +387,8 @@ it('renders with the same number of queries for more cards', function () {
             $project->attachTag($tag);
             app(BoardService::class)->moveCard($board, $project->id, BoardColumn::Done->value, 0, $this->owner);
         }
+
+        $projects->each(fn (Project $project) => BoardCardComment::factory()->create(['board_id' => $board->id, 'project_id' => $project->id]));
 
         DB::flushQueryLog();
         DB::enableQueryLog();

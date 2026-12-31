@@ -5,6 +5,7 @@ All notable changes to `laravel-filament-voight` will be documented in this file
 ## Unreleased
 
 ### Added 2026-12-31
+- Upgrade boards: comments on cards. Publish and run the new `create_voight_board_card_comments_table` migration, add `voight-board-card-comment` to a published `morph_map` and rebuild the panel theme.
 - Upgrade boards: the owner adds, renames, orders and removes own columns between *In progress* and *Done*. Cards in a removed column go to *In progress*. Automatic moves treat an own column as *In progress*. Publish and run the new `add_custom_columns_to_voight_boards_table` migration and rebuild the panel theme. `BoardService::moveCard()` now takes the column as a string.
 - Upgrade boards made from a vulnerability move their cards after a scan: to *Done* when every production environment is fixed, to *In progress* when only a part is fixed, and out of *Done* when the vulnerability comes back in production. Voight now keeps, per environment, when a vulnerability was first seen, last seen and fixed. It counts as fixed only after a newer lock file that was read in full. Cards show their history and the tags of the project. Publish and run the new `create_voight_environment_vulnerabilities_table` and `create_voight_board_card_moves_table` migrations, add the new models to a published `morph_map`, rebuild the panel theme and restart the queue workers.
 

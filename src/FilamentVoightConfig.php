@@ -11,6 +11,7 @@ use Statikbe\FilamentVoight\Models\AlertSetting;
 use Statikbe\FilamentVoight\Models\AuditFinding;
 use Statikbe\FilamentVoight\Models\AuditRun;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\BoardCardComment;
 use Statikbe\FilamentVoight\Models\BoardCardMove;
 use Statikbe\FilamentVoight\Models\Customer;
 use Statikbe\FilamentVoight\Models\DependencySync;
@@ -380,6 +381,14 @@ class FilamentVoightConfig
     }
 
     /**
+     * @return class-string<BoardCardComment>
+     */
+    public function getBoardCardCommentModel(): string
+    {
+        return $this->packageConfig('models.board_card_comment', BoardCardComment::class);
+    }
+
+    /**
      * @return class-string<BoardCardMove>
      */
     public function getBoardCardMoveModel(): string
@@ -495,6 +504,7 @@ class FilamentVoightConfig
             'voight-tag' => Tag::class,
             'voight-tag-rule' => TagRule::class,
             'voight-board' => Board::class,
+            'voight-board-card-comment' => BoardCardComment::class,
             'voight-board-card-move' => BoardCardMove::class,
             'voight-environment-vulnerability' => EnvironmentVulnerability::class,
         ]);

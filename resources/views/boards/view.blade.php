@@ -10,6 +10,7 @@
     /** @var list<int|string>|null $affectedInstallIds */
     /** @var array<string, string> $columns */
     /** @var bool $canMove */
+    /** @var \Illuminate\Support\Collection<int, int> $commentCounts */
     /** @var bool $showsPackageNames */
     /** @var \Illuminate\Support\Collection<int, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\BoardCardMove>> $moves */
 @endphp
@@ -94,6 +95,16 @@
                                         <span class="text-sm font-semibold text-gray-950 dark:text-white">{{ $projectName }}</span>
                                     @endif
                                 </div>
+
+                                @php $commentCount = (int) $commentCounts->get($project->id, 0); @endphp
+                                <x-filament::icon-button
+                                    :icon="VoightIcon::ActionCardComments->resolve()"
+                                    :label="voightTrans('models.board.comments.button', ['project' => $projectName, 'count' => $commentCount])"
+                                    :badge="$commentCount ?: null"
+                                    color="gray"
+                                    size="xs"
+                                    wire:click="mountAction('comments', { project: {{ $project->id }} })"
+                                />
 
                                 {{-- The keyboard and touch alternative for dragging. --}}
                                 @if ($canMove)

@@ -223,6 +223,9 @@ enum VoightIcon: string
     #[IconDefinition(Heroicon::EllipsisHorizontal, 'Menu button on an upgrade board card, moving the card to another column.')]
     case ActionMoveCard = 'action.move-card';
 
+    #[IconDefinition(Heroicon::OutlinedChatBubbleLeft, 'Button on an upgrade board card, opening its comments.')]
+    case ActionCardComments = 'action.card-comments';
+
     #[IconDefinition(Heroicon::OutlinedTag, 'Action on a record\'s page opening a modal to edit its tags.')]
     case ActionEditTags = 'action.edit-tags';
 

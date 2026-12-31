@@ -25,6 +25,7 @@ it('creates all voight tables', function () {
         'voight_environment_system_details',
         'voight_environment_vulnerabilities',
         'voight_board_card_moves',
+        'voight_board_card_comments',
     ];
 
     foreach ($tables as $table) {

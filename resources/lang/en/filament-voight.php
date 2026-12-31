@@ -249,6 +249,13 @@ return [
                 'system' => 'Audit run',
                 'deleted_user' => 'Deleted user',
             ],
+            'comments' => [
+                'button' => 'Comments on :project (:count)',
+                'heading' => 'Comments on :project',
+                'body' => 'Comment',
+                'submit' => 'Add comment',
+                'empty' => 'No comments yet.',
+            ],
             'fields' => [
                 'name' => 'Name',
                 'owner' => 'Owner',

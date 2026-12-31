@@ -6,14 +6,17 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
+use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
 use Statikbe\FilamentVoight\Models\Board;
+use Statikbe\FilamentVoight\Models\BoardCardComment;
 use Statikbe\FilamentVoight\Models\Project;
 use Statikbe\FilamentVoight\Resources\BoardResource;
 use Statikbe\FilamentVoight\Resources\Components\BoardFields;
@@ -69,6 +72,40 @@ class ViewBoard extends Page
                 ->title(voightTrans($this->getRecord()->isArchived() ? 'models.board.notifications.archived' : 'models.board.notifications.column_removed'))
                 ->send();
         }
+    }
+
+    /**
+     * The thread of one card, mounted from the card with the `project` argument.
+     */
+    public function commentsAction(): Action
+    {
+        return Action::make('comments')
+            ->slideOver()
+            ->modalHeading(function (array $arguments): string {
+                $project = $this->cardProject($arguments);
+
+                return voightTrans('models.board.comments.heading', ['project' => $project->name ?: $project->project_code]);
+            })
+            ->modalContent(fn (array $arguments): View => view('filament-voight::boards.comments', [
+                'comments' => $this->getRecord()->cardComments()->where('project_id', $this->cardProject($arguments)->id)->with('user')->get(),
+            ]))
+            ->schema(fn (): array => $this->canChangeCards() ? [
+                Textarea::make('body')
+                    ->label(voightTrans('models.board.comments.body'))
+                    ->required()
+                    ->maxLength(BoardCardComment::MAX_BODY_LENGTH)
+                    ->rows(4),
+            ] : [])
+            ->modalSubmitAction(fn (Action $action): Action | false => $this->canChangeCards() ? $action->label(voightTrans('models.board.comments.submit')) : false)
+            ->action(function (array $arguments, array $data): void {
+                abort_unless($this->canChangeCards(), 403);
+
+                $this->getRecord()->cardComments()->create([
+                    'project_id' => $this->cardProject($arguments)->id,
+                    'user_id' => auth()->id(),
+                    'body' => $data['body'],
+                ]);
+            });
     }
 
     /**
@@ -128,10 +165,32 @@ class ViewBoard extends Page
             'columns' => $this->getRecord()->columns(),
             'affectedProjectIds' => $this->getRecord()->affectedProjectIds(),
             'affectedInstallIds' => $this->getRecord()->affectedInstallIds(),
-            'canMove' => ! $this->getRecord()->isArchived() && $this->getRecord()->canMoveCards(auth()->user()),
+            'canMove' => $this->canChangeCards(),
+            'commentCounts' => $this->getRecord()->cardComments()->reorder()->toBase()
+                ->selectRaw('project_id, count(*) as aggregate')->groupBy('project_id')->pluck('aggregate', 'project_id'),
             'moves' => $this->getRecord()->cardMoves()->with('user')->get()->groupBy('project_id'),
             'showsPackageNames' => count($this->getRecord()->packageIds()) > 1,
         ];
+    }
+
+    /**
+     * Moving cards and commenting share this rule.
+     */
+    private function canChangeCards(): bool
+    {
+        return ! $this->getRecord()->isArchived() && $this->getRecord()->canMoveCards(auth()->user());
+    }
+
+    /**
+     * The project id comes from the client, so it must be a card of this board.
+     *
+     * @param  array<string, mixed>  $arguments
+     */
+    private function cardProject(array $arguments): Project
+    {
+        return $this->getRecord()->projects()
+            ->wherePivot('project_id', (int) ($arguments['project'] ?? 0))
+            ->firstOrFail();
     }
 
     /**

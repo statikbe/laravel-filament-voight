@@ -92,6 +92,16 @@ class Board extends Model
         return $this->hasMany(FilamentVoight::config()->getBoardCardMoveModel(), 'board_id')->latest()->latest('id');
     }
 
+    /**
+     * The comments on all cards, oldest first.
+     *
+     * @return HasMany<BoardCardComment, $this>
+     */
+    public function cardComments(): HasMany
+    {
+        return $this->hasMany(FilamentVoight::config()->getBoardCardCommentModel(), 'board_id')->oldest()->oldest('id');
+    }
+
     public function isOwnedBy(?Authenticatable $user): bool
     {
         return $user !== null && (string) $this->created_by === (string) $user->getAuthIdentifier();

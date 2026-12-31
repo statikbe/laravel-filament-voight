@@ -28,7 +28,8 @@ the progress in one place.
 
 ## Non-goals
 
-- Assignees, comments, due dates and custom columns.
+- Assignees, due dates and custom columns.
+- Editing, deleting or mentioning in comments.
 - Notifications.
 - Sharing with a team.
 - Adding projects to an existing board.
@@ -146,7 +147,19 @@ To do (2)              In progress (1)        Done (1)
 - A move is refused for an archived board, an unknown column, or a project that
   is not on the board. The board row is locked during a move.
 
+## Comments
+
+A card has a comment button with the count. It opens a slide-over with the thread and a textarea.
+
+- `voight_board_card_comments`: `board_id`, `project_id`, `user_id` (null after the user is deleted), `body`, `created_at`.
+- Plain text, escaped, line breaks kept, required, at most 2000 characters.
+- Everyone who views the board reads. The owner and the members write, as for moves. An archived board is read-only.
+- The page refuses a project that is not a card of the board.
+- No edit, delete, mentions or notifications.
+
 ## Testing
+
+- Comments: write and read access, escaping, validation, foreign project.
 
 - Both create actions: distinct projects, all pages, criteria, null criteria.
 - Moves: another column at the same index, reorder, insert, refused moves.
@@ -162,3 +175,4 @@ To do (2)              In progress (1)        Done (1)
 | 2026-12-30 | First version |
 | 2026-12-30 | Every panel user can view every board; moving cards stays with owner and members. Requested by the user |
 | 2026-12-31 | Cards on vulnerability boards move after a scan, cards show their history and the project's tags. Before, no card moved on its own; now a deployed fix must show without manual work. Approved by the user. See `22-board-automation.md` |
+| 2026-12-31 | Plain text comments on cards, for extra information. Requested by the user |

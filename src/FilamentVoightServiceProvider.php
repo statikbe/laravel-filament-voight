@@ -248,6 +248,7 @@ class FilamentVoightServiceProvider extends PackageServiceProvider
             'create_voight_environment_vulnerabilities_table',
             'create_voight_board_card_moves_table',
             'add_custom_columns_to_voight_boards_table',
+            'create_voight_board_card_comments_table',
         ];
     }
 }
