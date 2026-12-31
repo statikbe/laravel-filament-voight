@@ -254,6 +254,7 @@ return [
                 'owner' => 'Owner',
                 'members' => 'Members',
                 'members_help' => 'These users can move the cards. Every panel user can view the board.',
+                'column_name' => 'Column name',
                 'progress' => 'Progress',
             ],
             'actions' => [
@@ -262,6 +263,9 @@ return [
                 'create_from_projects_description' => 'Every selected project becomes a card in "To do".',
                 'create_from_vulnerability_description' => 'Every project this vulnerability currently affects becomes a card in "To do".',
                 'edit' => 'Rename & members',
+                'columns' => 'Columns',
+                'columns_description' => 'Your own columns sit between "In progress" and "Done". Cards in a removed column go to "In progress".',
+                'add_column' => 'Add column',
                 'archive' => 'Archive',
                 'archive_description' => 'An archived board keeps its cards but is read-only. You can restore it later.',
                 'restore' => 'Restore',
@@ -272,6 +276,7 @@ return [
             'notifications' => [
                 'no_projects' => 'No projects match, so no board was created.',
                 'archived' => 'This board is archived. Its cards cannot be moved.',
+                'column_removed' => 'This column no longer exists. The card was not moved.',
             ],
         ],
         'tag_type' => [

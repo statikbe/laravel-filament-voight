@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
-use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 
 /**
@@ -17,8 +16,8 @@ use Statikbe\FilamentVoight\Facades\FilamentVoight;
  * @property string $id
  * @property string $board_id
  * @property int $project_id
- * @property BoardColumn $from_column
- * @property BoardColumn $to_column
+ * @property string $from_column A BoardColumn value or the id of a custom column.
+ * @property string $to_column
  * @property bool $is_automatic Stored, as a deleted user or audit run leaves no other trace of who moved the card.
  * @property int|null $user_id
  * @property string|null $audit_run_id The run that triggered an automatic move.
@@ -40,8 +39,6 @@ class BoardCardMove extends Model
     protected function casts(): array
     {
         return [
-            'from_column' => BoardColumn::class,
-            'to_column' => BoardColumn::class,
             'is_automatic' => 'boolean',
         ];
     }

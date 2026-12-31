@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Carbon;
+use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
 use Statikbe\FilamentVoight\Resources\Components\ProjectPackageOperator;
 use Statikbe\FilamentVoight\Support\BoardCriteria;
@@ -25,6 +26,7 @@ use Statikbe\FilamentVoight\Support\BoardCriteria;
  * @property string $name
  * @property int $created_by
  * @property Criteria|null $criteria The package filter or vulnerability the board was made from; null when it cannot be re-checked.
+ * @property list<array{id: string, name: string, removed: bool}>|null $custom_columns In display order; removed ones are kept to name them in the card history.
  * @property Carbon|null $archived_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -45,6 +47,7 @@ class Board extends Model
     {
         return [
             'criteria' => 'array',
+            'custom_columns' => 'array',
             'archived_at' => 'datetime',
         ];
     }
@@ -105,6 +108,39 @@ class Board extends Model
     public function isArchived(): bool
     {
         return $this->archived_at !== null;
+    }
+
+    /**
+     * The columns the owner added and did not remove.
+     *
+     * @return list<array{id: string, name: string, removed: bool}>
+     */
+    public function customColumns(): array
+    {
+        return array_values(array_filter($this->custom_columns ?? [], fn (array $column): bool => ! $column['removed']));
+    }
+
+    /**
+     * The columns of the board in display order, label per value of the card's `column`.
+     *
+     * @return array<string, string>
+     */
+    public function columns(): array
+    {
+        return [
+            BoardColumn::ToDo->value => BoardColumn::ToDo->label(),
+            BoardColumn::InProgress->value => BoardColumn::InProgress->label(),
+            ...array_column($this->customColumns(), 'name', 'id'),
+            BoardColumn::Done->value => BoardColumn::Done->label(),
+        ];
+    }
+
+    /**
+     * Also names removed columns, for the card history.
+     */
+    public function columnLabel(string $column): string
+    {
+        return BoardColumn::tryFrom($column)?->label() ?? array_column($this->custom_columns ?? [], 'name', 'id')[$column] ?? $column;
     }
 
     public function criteriaSummary(): ?string

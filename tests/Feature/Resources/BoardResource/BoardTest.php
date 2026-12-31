@@ -3,6 +3,7 @@
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportTesting\Testable;
@@ -97,7 +98,9 @@ it('inserts a card between the cards of another column', function () {
 it('refuses an unknown column and a project that is not on the board', function () {
     $foreign = Project::factory()->create();
 
-    boardPage($this->board)->call('moveCard', $this->projects[0]->id, 'blocked', 0)->assertStatus(422);
+    boardPage($this->board)
+        ->call('moveCard', $this->projects[0]->id, 'blocked', 0)
+        ->assertNotified(voightTrans('models.board.notifications.column_removed'));
     expect(fn () => boardPage($this->board)->call('moveCard', $foreign->id, BoardColumn::Done->value, 0))->toThrow(ModelNotFoundException::class);
 
     expect(boardLayout($this->board))->toBe([BoardColumn::ToDo->value => ['A', 'B', 'C']])
@@ -115,6 +118,7 @@ it('shows every board read-only to other panel users', function () {
         ->assertDontSeeHtml('x-sortable')
         ->assertDontSeeHtml('moveCard(')
         ->assertActionHidden(EditAction::class)
+        ->assertActionHidden('columns')
         ->assertActionHidden('archive')
         ->assertActionHidden(DeleteAction::class)
         ->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)
@@ -138,6 +142,7 @@ it('gives members no owner actions', function () {
 
     boardPage($this->board)
         ->assertActionHidden(EditAction::class)
+        ->assertActionHidden('columns')
         ->assertActionHidden('archive')
         ->assertActionHidden(DeleteAction::class);
 
@@ -191,6 +196,7 @@ it('makes an archived board read-only until it is restored', function () {
         ->assertDontSeeHtml('x-sortable')
         ->assertDontSeeHtml('moveCard(')
         ->assertActionHidden(EditAction::class)
+        ->assertActionHidden('columns')
         ->call('moveCard', $this->projects[0]->id, BoardColumn::Done->value, 0)
         ->assertNotified(voightTrans('models.board.notifications.archived'));
 
@@ -319,7 +325,7 @@ it('renders with the same number of queries for more cards', function () {
 
         foreach ($projects as $project) {
             $project->attachTag($tag);
-            app(BoardService::class)->moveCard($board, $project->id, BoardColumn::Done, 0, $this->owner);
+            app(BoardService::class)->moveCard($board, $project->id, BoardColumn::Done->value, 0, $this->owner);
         }
 
         DB::flushQueryLog();
@@ -344,8 +350,8 @@ it('records who moved a card to another column and shows it on the card', functi
         ->assertSee(Filament::getUserName($this->owner));
 
     $move = $this->board->cardMoves()->sole();
-    expect($move->from_column)->toBe(BoardColumn::ToDo)
-        ->and($move->to_column)->toBe(BoardColumn::Done)
+    expect($move->from_column)->toBe(BoardColumn::ToDo->value)
+        ->and($move->to_column)->toBe(BoardColumn::Done->value)
         ->and($move->is_automatic)->toBeFalse()
         ->and($move->user_id)->toBe($this->owner->id);
 
@@ -361,4 +367,60 @@ it('shows the tags of the project on its card', function () {
     $this->projects[0]->attachTag($tag);
 
     boardPage($this->board)->assertSee('Security level: High');
+});
+
+/**
+ * @param  array<int, array{id?: string, name: string}>  $columns
+ * @return list<string> The ids of the custom columns.
+ */
+function saveColumns(Board $board, array $columns): array
+{
+    $undoFake = Repeater::fake();
+    boardPage($board)->callAction('columns', ['columns' => $columns])->assertHasNoFormErrors();
+    $undoFake();
+
+    return array_column($board->refresh()->customColumns(), 'id');
+}
+
+it('lets the owner add, rename and order columns between in progress and done', function () {
+    [$review, $blocked] = saveColumns($this->board, [['name' => 'Review'], ['name' => 'Blocked']]);
+
+    boardPage($this->board)->assertSeeInOrder([BoardColumn::InProgress->label(), 'Review', 'Blocked', BoardColumn::Done->label()]);
+
+    expect(saveColumns($this->board, [['id' => $blocked, 'name' => 'Waiting'], ['id' => $review, 'name' => 'Review']]))->toBe([$blocked, $review])
+        ->and(array_values($this->board->columns()))->toBe([
+            BoardColumn::ToDo->label(), BoardColumn::InProgress->label(), 'Waiting', 'Review', BoardColumn::Done->label(),
+        ]);
+});
+
+it('refuses a column without a name or with a double name', function (array $columns) {
+    $undoFake = Repeater::fake();
+    boardPage($this->board)->callAction('columns', ['columns' => $columns])->assertHasFormErrors();
+    $undoFake();
+
+    expect($this->board->refresh()->customColumns())->toBe([]);
+})->with([
+    'empty' => [[['name' => '']]],
+    'double' => [[['name' => 'Review'], ['name' => 'Review']]],
+]);
+
+it('lets a member use a custom column and moves its cards to in progress when the owner removes it', function () {
+    [$review] = saveColumns($this->board, [['name' => 'Review']]);
+    $this->actingAs($this->member);
+    boardPage($this->board)->call('moveCard', $this->projects[0]->id, $review, 0)->assertOk();
+    expect(boardLayout($this->board))->toHaveKey($review, ['A']);
+
+    $this->actingAs($this->owner);
+    saveColumns($this->board, []);
+
+    expect(boardLayout($this->board))->toBe([
+        BoardColumn::InProgress->value => ['A'],
+        BoardColumn::ToDo->value => ['B', 'C'],
+    ])->and($this->board->cardMoves()->count())->toBe(2);
+
+    boardPage($this->board)
+        ->assertSee(voightTrans('models.board.history.move', ['from' => 'Review', 'to' => BoardColumn::InProgress->label()]))
+        ->assertDontSeeHtml('data-column="' . $review . '"')
+        ->call('moveCard', $this->projects[0]->id, $review, 0)
+        ->assertNotified(voightTrans('models.board.notifications.column_removed'));
 });

@@ -12,7 +12,6 @@ use Filament\Resources\Pages\Page;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Enums\VoightIcon;
 use Statikbe\FilamentVoight\Models\Board;
 use Statikbe\FilamentVoight\Models\Project;
@@ -62,16 +61,12 @@ class ViewBoard extends Page
         // Checked on every move, so a removed member is stopped on an open page.
         abort_unless($this->getRecord()->canMoveCards(auth()->user()), 403);
 
-        $target = BoardColumn::tryFrom($column);
-
-        abort_if($target === null, 422);
-
-        if (! app(BoardService::class)->moveCard($this->getRecord(), $projectId, $target, $index, auth()->user())) {
+        if (! app(BoardService::class)->moveCard($this->getRecord(), $projectId, $column, $index, auth()->user())) {
             $this->getRecord()->refresh();
 
             Notification::make()
                 ->danger()
-                ->title(voightTrans('models.board.notifications.archived'))
+                ->title(voightTrans($this->getRecord()->isArchived() ? 'models.board.notifications.archived' : 'models.board.notifications.column_removed'))
                 ->send();
         }
     }
@@ -91,6 +86,16 @@ class ViewBoard extends Page
                 ->schema(fn (Board $record): array => BoardFields::make($record))
                 ->mutateRecordDataUsing(fn (Board $record, array $data): array => [...$data, 'members' => $record->members()->allRelatedIds()->all()])
                 ->using(fn (Board $record, array $data) => app(BoardService::class)->update($record, $data['name'], $data['members'] ?? [])),
+            Action::make('columns')
+                ->label(voightTrans('models.board.actions.columns'))
+                ->icon(fn (): string | BackedEnum | Htmlable => VoightIcon::ActionBoardColumns->resolve())
+                ->color('gray')
+                ->authorize($isOwner)
+                ->hidden(fn (Board $record): bool => $record->isArchived())
+                ->modalDescription(voightTrans('models.board.actions.columns_description'))
+                ->fillForm(fn (Board $record): array => ['columns' => $record->customColumns()])
+                ->schema(BoardFields::columns())
+                ->action(fn (Board $record, array $data) => app(BoardService::class)->saveColumns($record, $data['columns'] ?? [], auth()->user())),
             Action::make('archive')
                 ->label(voightTrans('models.board.actions.archive'))
                 ->icon(fn (): string | BackedEnum | Htmlable => VoightIcon::ActionArchiveBoard->resolve())
@@ -120,6 +125,7 @@ class ViewBoard extends Page
     {
         return [
             'cards' => $this->getCards()->groupBy('pivot.column'),
+            'columns' => $this->getRecord()->columns(),
             'affectedProjectIds' => $this->getRecord()->affectedProjectIds(),
             'affectedInstallIds' => $this->getRecord()->affectedInstallIds(),
             'canMove' => ! $this->getRecord()->isArchived() && $this->getRecord()->canMoveCards(auth()->user()),

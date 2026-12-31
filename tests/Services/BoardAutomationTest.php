@@ -66,9 +66,9 @@ function runAutomation(string $environmentName): AuditRun
     return $auditRun;
 }
 
-function cardColumn(Board $board): BoardColumn
+function cardColumn(Board $board): string
 {
-    return BoardColumn::from($board->projects()->sole()->pivot->column);
+    return $board->projects()->sole()->pivot->column;
 }
 
 it('moves the card to where the environments say it belongs', function (array $states, string $changed, BoardColumn $from, BoardColumn $to) {
@@ -78,7 +78,7 @@ it('moves the card to where the environments say it belongs', function (array $s
     $auditRun = runAutomation($changed);
     runAutomation($changed);
 
-    expect(cardColumn($this->board))->toBe($to);
+    expect(cardColumn($this->board))->toBe($to->value);
 
     if ($from === $to) {
         expect(BoardCardMove::query()->exists())->toBeFalse();
@@ -87,8 +87,8 @@ it('moves the card to where the environments say it belongs', function (array $s
     }
 
     $move = BoardCardMove::query()->sole();
-    expect($move->from_column)->toBe($from)
-        ->and($move->to_column)->toBe($to)
+    expect($move->from_column)->toBe($from->value)
+        ->and($move->to_column)->toBe($to->value)
         ->and($move->is_automatic)->toBeTrue()
         ->and($move->user_id)->toBeNull()
         ->and($move->audit_run_id)->toBe($auditRun->id);
@@ -107,13 +107,31 @@ it('moves the card to where the environments say it belongs', function (array $s
     'open in production, card not done' => [['production' => false], 'production', BoardColumn::InProgress, BoardColumn::InProgress],
 ]);
 
+it('treats a custom column like in progress', function (bool $isFixed, BoardColumn | string $expected) {
+    vulnerabilityHistory(['production' => $isFixed, 'staging' => true]);
+    if (! $isFixed) {
+        // Staging fixed, production open: the automatic result is "in progress".
+        $changed = 'staging';
+    }
+    app(BoardService::class)->saveColumns($this->board, [['name' => 'Review']], $this->owner);
+    [$review] = array_column($this->board->refresh()->customColumns(), 'id');
+    $this->board->projects()->updateExistingPivot($this->project->id, ['column' => $review]);
+
+    runAutomation($changed ?? 'production');
+
+    expect(cardColumn($this->board))->toBe($expected === 'custom' ? $review : $expected->value);
+})->with([
+    'stays when only a part is fixed' => [false, 'custom'],
+    'still moves to done' => [true, BoardColumn::Done],
+]);
+
 it('needs a conclusive last scan of a production environment without history', function (Closure $change) {
     vulnerabilityHistory(['production' => null, 'staging' => true]);
     $change(Environment::query()->where('name', 'production')->sole());
 
     runAutomation('staging');
 
-    expect(cardColumn($this->board))->toBe(BoardColumn::InProgress);
+    expect(cardColumn($this->board))->toBe(BoardColumn::InProgress->value);
 })->with([
     'the last upload has warnings' => [fn (Environment $production) => $production->dependencySyncs()->update(['warnings' => [['code' => SyncWarning::LockfileUnreadable->value, 'context' => []]]])],
     'the last upload failed' => [fn (Environment $production) => DependencySync::factory()->for($production)->failed()->create(['created_at' => now()->addMinute()])],
@@ -130,7 +148,7 @@ it('keeps the card out of done when the last run of production found the vulnera
 
     runAutomation('staging');
 
-    expect(cardColumn($this->board))->toBe(BoardColumn::InProgress)
+    expect(cardColumn($this->board))->toBe(BoardColumn::InProgress->value)
         ->and($production->environmentVulnerabilities()->exists())->toBeFalse();
 });
 
@@ -143,7 +161,7 @@ it('leaves archived boards and boards of something else alone', function () {
     runAutomation('production');
 
     foreach ([$this->board, $other, $byPackage] as $board) {
-        expect(cardColumn($board))->toBe(BoardColumn::ToDo);
+        expect(cardColumn($board))->toBe(BoardColumn::ToDo->value);
     }
 });
 

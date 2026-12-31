@@ -8,6 +8,7 @@
     /** @var \Illuminate\Support\Collection<string, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\Project>> $cards */
     /** @var list<int>|null $affectedProjectIds */
     /** @var list<int|string>|null $affectedInstallIds */
+    /** @var array<string, string> $columns */
     /** @var bool $canMove */
     /** @var bool $showsPackageNames */
     /** @var \Illuminate\Support\Collection<int, \Illuminate\Database\Eloquent\Collection<int, \Statikbe\FilamentVoight\Models\BoardCardMove>> $moves */
@@ -22,22 +23,23 @@
         @endif
     </p>
 
-    <div class="grid items-start gap-3 md:grid-cols-3">
-        @foreach (BoardColumn::cases() as $column)
-            @php $columnCards = $cards->get($column->value, collect()); @endphp
+    {{-- Wraps instead of scrolling, so the card menus are not clipped. --}}
+    <div class="grid items-start gap-3 md:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]">
+        @foreach ($columns as $column => $columnLabel)
+            @php $columnCards = $cards->get($column, collect()); @endphp
             <section
-                wire:key="board-column-{{ $column->value }}"
-                aria-label="{{ $column->label() }}"
+                wire:key="board-column-{{ $column }}"
+                aria-label="{{ $columnLabel }}"
                 class="rounded-lg bg-gray-100 p-2 dark:bg-white/5"
             >
                 <h2 class="flex items-baseline justify-between px-1 pb-2 text-xs font-medium text-gray-700 dark:text-gray-300">
-                    {{ $column->label() }}
+                    {{ $columnLabel }}
                     <span class="tabular-nums text-gray-500 dark:text-gray-400">{{ $columnCards->count() }}</span>
                 </h2>
 
                 <div
                     class="flex min-h-10 flex-col gap-2 {{ $columnCards->isEmpty() ? 'rounded-md border border-dashed border-gray-300 dark:border-white/10' : '' }}"
-                    data-column="{{ $column->value }}"
+                    data-column="{{ $column }}"
                     @if ($canMove)
                         x-sortable
                         x-sortable-group="board"
@@ -106,13 +108,13 @@
                                         </x-slot>
 
                                         <x-filament::dropdown.list>
-                                            @foreach (BoardColumn::cases() as $target)
+                                            @foreach ($columns as $target => $targetLabel)
                                                 @continue($target === $column)
                                                 <x-filament::dropdown.list.item
                                                     x-on:click="close"
-                                                    wire:click="moveCard({{ $project->id }}, '{{ $target->value }}', {{ $cards->get($target->value)?->count() ?? 0 }})"
+                                                    wire:click="moveCard({{ $project->id }}, '{{ $target }}', {{ $cards->get($target)?->count() ?? 0 }})"
                                                 >
-                                                    {{ voightTrans('models.board.actions.move_to', ['column' => $target->label()]) }}
+                                                    {{ voightTrans('models.board.actions.move_to', ['column' => $targetLabel]) }}
                                                 </x-filament::dropdown.list.item>
                                             @endforeach
                                         </x-filament::dropdown.list>
@@ -173,7 +175,7 @@
                                         <ol class="mt-1 space-y-1">
                                             @foreach ($moves->get($project->id)->take(5) as $move)
                                                 <li>
-                                                    {{ voightTrans('models.board.history.move', ['from' => $move->from_column->label(), 'to' => $move->to_column->label()]) }}
+                                                    {{ voightTrans('models.board.history.move', ['from' => $this->getRecord()->columnLabel($move->from_column), 'to' => $this->getRecord()->columnLabel($move->to_column)]) }}
                                                     ·
                                                     @if ($move->is_automatic && $move->audit_run_id !== null && AuditRunResource::canViewAny())
                                                         <a class="underline" href="{{ AuditRunResource::getUrl('view', ['record' => $move->audit_run_id]) }}">{{ $move->actorName() }}</a>

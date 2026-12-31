@@ -351,7 +351,8 @@ Track which projects still need a package upgrade on a kanban board.
 
 - **Create:** filter the *Installations* tab of a package (e.g. on installed version) and choose **Create board**: every project in the filtered table becomes a card. Or select projects in the projects table and use the **Create board** bulk action. Or choose **Create board** on a vulnerability: every project it currently affects becomes a card.
 - **Track:** drag cards from *To do* to *In progress* and *Done*. A badge shows whether the project is **Still affected** or **Fixed**, from its current installed versions, or from its current audit findings for a vulnerability board. Each card shows the tags of its project and a history of its moves.
-- **Automation:** on a board made from a vulnerability, cards move after a scan. A card goes to *Done* when the vulnerability is fixed in every production environment, and to *In progress* when only a part is fixed. It leaves *Done* when the vulnerability comes back in production. Cards on boards made from a package filter only move by hand.
+- **Columns:** the board owner can add, rename, order and remove own columns between *In progress* and *Done*. The three fixed columns cannot change. Cards in a removed column go to *In progress*.
+- **Automation:** on a board made from a vulnerability, cards move after a scan. A card goes to *Done* when the vulnerability is fixed in every production environment, and to *In progress* when only a part is fixed. It leaves *Done* when the vulnerability comes back in production. A card in an own column stays there when the result would be *In progress*. Cards on boards made from a package filter only move by hand.
 - **Access:** every panel user can view every board. Only the owner and the members the owner picks can move its cards, admins included. Only the owner can rename, change members, archive or delete it.
 - **Archive:** an archived board is read-only until the owner restores it.
 

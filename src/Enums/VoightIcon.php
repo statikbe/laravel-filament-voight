@@ -217,6 +217,9 @@ enum VoightIcon: string
     #[IconDefinition(Heroicon::OutlinedArrowUturnLeft, 'Action on an archived upgrade board making it active again.')]
     case ActionRestoreBoard = 'action.restore-board';
 
+    #[IconDefinition(Heroicon::OutlinedAdjustmentsHorizontal, 'Action on an upgrade board managing its custom columns.')]
+    case ActionBoardColumns = 'action.board-columns';
+
     #[IconDefinition(Heroicon::EllipsisHorizontal, 'Menu button on an upgrade board card, moving the card to another column.')]
     case ActionMoveCard = 'action.move-card';
 

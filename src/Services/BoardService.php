@@ -5,6 +5,7 @@ namespace Statikbe\FilamentVoight\Services;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Statikbe\FilamentVoight\Enums\BoardColumn;
 use Statikbe\FilamentVoight\Enums\EnvironmentStage;
 use Statikbe\FilamentVoight\Facades\FilamentVoight;
@@ -62,16 +63,53 @@ class BoardService
     }
 
     /**
-     * Moves a card to a place in a column. Returns false when the board is archived.
+     * Replaces the custom columns. Cards in a removed column go to "in progress".
+     *
+     * @param  array<int, array{id?: string|null, name: string}>  $columns  In display order; an unknown id is a new column.
+     */
+    public function saveColumns(Board $board, array $columns, Authenticatable $user): void
+    {
+        DB::transaction(function () use ($board, $columns, $user): void {
+            $locked = $this->lock($board);
+
+            if ($locked->isArchived()) {
+                return;
+            }
+
+            $existing = collect($locked->custom_columns)->keyBy('id');
+            $kept = collect($columns)->map(fn (array $column): array => [
+                'id' => $existing->has($column['id'] ?? '') ? $column['id'] : (string) Str::ulid(),
+                'name' => $column['name'],
+                'removed' => false,
+            ])->unique('id');
+            $removed = $existing->except($kept->pluck('id')->all())->values();
+
+            $cards = $locked->projects()
+                ->wherePivotIn('column', $removed->pluck('id')->all())
+                ->orderByPivot('position')
+                ->get();
+
+            foreach ($cards as $card) {
+                $this->placeCard($locked, $card->id, BoardColumn::InProgress->value, PHP_INT_MAX, ['user_id' => $user->getAuthIdentifier()]);
+            }
+
+            $board->update([
+                'custom_columns' => [...$kept->values()->all(), ...$removed->map(fn (array $column): array => [...$column, 'removed' => true])->all()],
+            ]);
+        });
+    }
+
+    /**
+     * Moves a card to a place in a column. Returns false when the board is archived or has no such column.
      *
      * @param  int  $index  Place among the other cards of the target column, from 0.
      */
-    public function moveCard(Board $board, int $projectId, BoardColumn $column, int $index, Authenticatable $user): bool
+    public function moveCard(Board $board, int $projectId, string $column, int $index, Authenticatable $user): bool
     {
         return DB::transaction(function () use ($board, $projectId, $column, $index, $user): bool {
             $board = $this->lock($board);
 
-            if ($board->isArchived()) {
+            if ($board->isArchived() || ! isset($board->columns()[$column])) {
                 return false;
             }
 
@@ -111,10 +149,12 @@ class BoardService
                     return;
                 }
 
-                $current = BoardColumn::from($card->getRelationValue('pivot')->column);
+                $current = $card->getRelationValue('pivot')->column;
                 $target = $this->automaticColumn($environment, $vulnerabilityId, $current);
+                // A custom column is a kind of "in progress".
+                $staysInCustomColumn = $target === BoardColumn::InProgress->value && BoardColumn::tryFrom($current) === null;
 
-                if ($target !== $current) {
+                if ($target !== $current && ! $staysInCustomColumn) {
                     // At the end of the column.
                     $this->placeCard($board, $environment->project_id, $target, PHP_INT_MAX, [
                         'is_automatic' => true,
@@ -128,7 +168,7 @@ class BoardService
     /**
      * The column a card belongs in now that the vulnerability was fixed or came back in the environment.
      */
-    private function automaticColumn(Environment $changed, string $vulnerabilityId, BoardColumn $current): BoardColumn
+    private function automaticColumn(Environment $changed, string $vulnerabilityId, string $current): string
     {
         $isProduction = fn (Environment $environment): bool => EnvironmentStage::fromName($environment->name) === EnvironmentStage::Production;
 
@@ -151,17 +191,17 @@ class BoardService
 
         if ($row->isOpen()) {
             // Only a finding in production undoes "done".
-            if ($current !== BoardColumn::Done || ! $isProduction($changed)) {
+            if ($current !== BoardColumn::Done->value || ! $isProduction($changed)) {
                 return $current;
             }
 
-            return $history->contains(fn (EnvironmentVulnerability $row): bool => ! $row->isOpen()) ? BoardColumn::InProgress : BoardColumn::ToDo;
+            return $history->contains(fn (EnvironmentVulnerability $row): bool => ! $row->isOpen()) ? BoardColumn::InProgress->value : BoardColumn::ToDo->value;
         }
 
         $isBlockingDone = fn (Environment $environment): bool => $history->get($environment->id)?->isOpen()
             ?? ! $this->tracker->isKnownClean($environment, $vulnerabilityId);
 
-        return $production->isNotEmpty() && ! $production->contains($isBlockingDone) ? BoardColumn::Done : BoardColumn::InProgress;
+        return $production->isNotEmpty() && ! $production->contains($isBlockingDone) ? BoardColumn::Done->value : BoardColumn::InProgress->value;
     }
 
     /**
@@ -176,13 +216,13 @@ class BoardService
      * @param  Board  $board  Locked by the caller.
      * @param  array{user_id?: int|string, is_automatic?: bool, audit_run_id?: string|null}  $movedBy
      */
-    private function placeCard(Board $board, int $projectId, BoardColumn $column, int $index, array $movedBy): void
+    private function placeCard(Board $board, int $projectId, string $column, int $index, array $movedBy): void
     {
         $previous = $board->projects()->findOrFail($projectId)->getRelationValue('pivot')->column;
 
         $others = DB::table('voight_board_project')
             ->where('board_id', $board->getKey())
-            ->where('column', $column->value)
+            ->where('column', $column)
             ->where('project_id', '!=', $projectId);
 
         $position = (clone $others)->orderBy('position')->offset(max(0, $index))->limit(1)->value('position');
@@ -196,7 +236,7 @@ class BoardService
 
         $board->projects()->updateExistingPivot($projectId, ['column' => $column, 'position' => $position]);
 
-        if ($previous !== $column->value) {
+        if ($previous !== $column) {
             $board->cardMoves()->create([
                 'project_id' => $projectId,
                 'from_column' => $previous,
